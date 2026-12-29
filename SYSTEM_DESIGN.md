@@ -1,0 +1,42 @@
+# System design
+
+## From sentence to plan
+1. **Goal reader** (`app/reader.js`) turns the manager's words into a brief: budget, topics,
+   language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing.
+2. **Influencer Intel** (`pipeline/features.py`, `model.py`) forecasts a creator's next post on a
+   topic, with an 80% range. This is the model we trained.
+3. **Trend Scout** (`pipeline/trends.py`) says whether a topic is growing, steady or cooling.
+4. **Campaign Auditor** (`pipeline/audit.py`) looks for patterns to check before paying.
+5. **Settling and spending** (`app/engine.js`) combines them, splits the budget and writes the
+   reasons from the figures.
+6. **The page** (`app/app.js`) shows the plan and takes push-back, undo and approval.
+
+Steps 2 to 4 run ahead of time and write `app/creators.json`. The rest runs in the browser, so a
+change is answered at once, and the prototype needs no server or key.
+
+## The forecast
+- **What it predicts:** how far the next post lands from the creator's "usual", which is the average
+  of their last 10 posts in log views. Three boosted-tree models give the middle and both ends of the range.
+- **What it may use:** past views, follower growth, channel momentum, posting pace, and how the
+  creator's posts on that topic did. All of it describes the time before the planning date. The
+  topic is the only thing it knows about the planned post, because a planner has no title or length yet.
+- **Range:** adjusted on July posts that the model did not train on.
+- **Value of a creator:** expected (average) views, not typical views. A few posts go very big, and a
+  budget buys the total.
+
+## When agents disagree
+| Conflict | Rule |
+|---|---|
+| Good forecast, auditor doubts | Value is cut, one post at most, 10% of the budget at most |
+| Good forecast, cooling topic | One post, not two |
+
+Neither is a ban, and the plan page names each case.
+
+## Assumptions, not findings
+All prices. A second post is worth 75% of the first. How well topics fit products. Audience
+country, which is guessed from the language of titles.
+
+## Limits
+- The goal reader handles common products and phrases, not every sentence.
+- It plans as if today were 1 August 2019, the last date the main dataset supports.
+- It predicts views, not sales.

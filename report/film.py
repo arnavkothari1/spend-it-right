@@ -1,0 +1,117 @@
+"""Film the two-minute walkthrough: a scripted run of the real app, with captions and no sound."""
+import subprocess
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+FPS = 30
+STAGE = """<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;background:#e9eef0;font-family:Inter,sans-serif}
+iframe{border:0;width:1280px;height:632px;display:block}#cap{height:88px;background:#13242b;color:#fff;display:grid;place-items:center;font-size:25px;text-align:center;padding:0 60px;line-height:1.3}
+#card{position:absolute;inset:0;background:#0b5d6b;color:#fff;display:grid;align-content:center;gap:22px;padding:0 150px}#card h1{font:400 58px/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0}
+#card p{font-size:28px;line-height:1.4;margin:0}[hidden]{display:none!important}</style><iframe src="/app/index.html"></iframe><div id="cap"></div><div id="card"></div>"""
+
+
+def main():
+    www = HERE / "www"
+    www.mkdir(exist_ok=True)
+    (www / "stage.html").write_text(STAGE)
+    server = subprocess.Popen(["python3", "-m", "http.server", "8125", "-d", str(HERE.parent)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    out = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
+                            "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(HERE / "video.mp4")],
+                           stdin=subprocess.PIPE)
+    time.sleep(1)
+    frames = 0
+    with sync_playwright() as p:
+        g = p.chromium.launch(executable_path="/usr/bin/google-chrome").new_page(
+            viewport={"width": 1280, "height": 720}, device_scale_factor=1.5, reduced_motion="reduce")
+        g.goto("http://localhost:8125/report/www/stage.html")
+        app = g.frame_locator("iframe")
+        win = g.frames[1]
+        win.wait_for_selector("#goal")
+        win.add_style_tag(content="html{scroll-behavior:auto!important}")
+
+        def hold(seconds):
+            nonlocal frames
+            shot = g.screenshot(type="jpeg", quality=92)
+            for _ in range(max(1, round(seconds * FPS))):
+                out.stdin.write(shot)
+                frames += 1
+
+        def say(text):
+            g.evaluate("t=>{cap.textContent=t;card.hidden=true}", text)
+
+        def card(title, body, seconds):
+            g.evaluate("([t,b])=>{card.hidden=false;card.innerHTML=`<h1>${t}</h1>`+b.map(x=>`<p>${x}</p>`).join('')}", [title, body])
+            hold(seconds)
+
+        def write(box, text):
+            for i in range(1, len(text) + 1):
+                app.locator(box).fill(text[:i])
+                hold(2 / FPS)
+            hold(0.6)
+            app.locator(box).press("Enter")
+            g.wait_for_timeout(300)
+
+        def scroll(selector, seconds=1.6, top=30):
+            a, b = win.evaluate("([s,t])=>[scrollY,s?Math.min(document.querySelector(s).getBoundingClientRect().top+scrollY-t,document.documentElement.scrollHeight-innerHeight):0]", [selector, top])
+            n = round(seconds * FPS)
+            for i in range(1, n + 1):
+                k = i / n
+                win.evaluate("y=>scrollTo(0,y)", a + (b - a) * k * k * (3 - 2 * k))
+                hold(1 / FPS)
+
+        def tag(selector, text, name):
+            win.evaluate("([s,t,n])=>{const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));e.id=n}", [selector, text, name])
+
+        card("Spend It Right", ["A brand manager has ₹10 lakh, a new sunscreen and a vague goal.", "Which creators should they pay?"], 7)
+        say("The manager starts with a sentence. No forms, no filters.")
+        hold(2)
+        write("#goal", "We want to promote our new sunscreen to college students")
+        say("It asks one question, because the budget changes the plan.")
+        hold(4.5)
+        write("#goal", "10 lakh")
+        win.wait_for_selector(".pick")
+        win.evaluate("scrollTo(0,0)")
+        say("One answer: whom to back, what it costs and the likely range of views.")
+        hold(7)
+        say("Each forecast comes from a model we trained. The bar shows how unsure it is.")
+        scroll(".pick")
+        hold(7)
+        tag("#memo h2", "disagreed", "v1")
+        tag("#memo h2", "prove me wrong", "v2")
+        say("When its agents disagree, doubts limit the money at stake.")
+        scroll("#v1", 2.5)
+        hold(9)
+        say("It says what would prove it wrong.")
+        scroll("#v2")
+        hold(6.5)
+        say("Now the manager pushes back.")
+        write("#reply", "Why not this creator?")
+        say("It explains the choice, and what changing it would cost.")
+        hold(13)
+        write("#reply", "no")
+        say("Then the budget is cut to ₹6,00,000.")
+        hold(1)
+        write("#reply", "Cut the budget to ₹6,00,000")
+        scroll(None, 0.8)
+        say("The plan is rebuilt at once, and the top says what changed.")
+        hold(8)
+        write("#reply", "Who is the riskiest?")
+        say("The manager can see the weakest point before deciding.")
+        hold(8)
+        write("#reply", "approve")
+        say("A decision the manager can explain. Nothing is sent or paid.")
+        hold(5)
+        card("Tested on 8,337 creators", ["Forecast error 8% lower than each creator's own recent average.", "80% of results landed inside the 80% range.",
+                                          "A smaller second dataset did not confirm the 8% gain, and our report says so.", "Creators are anonymous. Prices are simulated. Data: YouNiverse, 2019."], 13)
+        out.stdin.close()
+        out.wait()
+    server.kill()
+    print(f"{frames / FPS:.0f} seconds")
+
+
+if __name__ == "__main__":
+    main()

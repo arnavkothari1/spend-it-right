@@ -1,0 +1,13 @@
+{
+ "language_model_name": "Qwen/Qwen3-4B",
+ "creators": 300,
+ "unreadable_answers": 0,
+ "model_mae": 0.3735,
+ "own_average_mae": 0.4073,
+ "language_model_mae": 0.8031,
+ "gain_over_language_model": 0.4296,
+ "gain_95": [
+  0.3616,
+  0.5039
+ ]
+}

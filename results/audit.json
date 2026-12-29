@@ -1,0 +1,37 @@
+{
+ "none": {
+  "creators": 6189,
+  "error": 0.366,
+  "below_range": 0.128
+ },
+ "any": {
+  "creators": 2148,
+  "error": 0.41,
+  "below_range": 0.133
+ },
+ "drop": {
+  "creators": 3,
+  "error": 0.194,
+  "below_range": 0.0
+ },
+ "jump": {
+  "creators": 222,
+  "error": 0.405,
+  "below_range": 0.113
+ },
+ "purge": {
+  "creators": 1551,
+  "error": 0.415,
+  "below_range": 0.142
+ },
+ "quiet": {
+  "creators": 417,
+  "error": 0.356,
+  "below_range": 0.094
+ },
+ "hot": {
+  "creators": 167,
+  "error": 0.546,
+  "below_range": 0.15
+ }
+}

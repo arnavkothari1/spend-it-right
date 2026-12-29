@@ -1,0 +1,44 @@
+{
+ "train_rows": 56280,
+ "days_until_counted": 95,
+ "all": {
+  "creators": 8337,
+  "model_mae": 0.3772,
+  "own_average_mae": 0.4081,
+  "error_cut": 0.076,
+  "gain": 0.0309,
+  "gain_95": [
+   0.0276,
+   0.034
+  ],
+  "inside_80": 0.796,
+  "typical_range_times": 14.5
+ },
+ "indian_audience": {
+  "creators": 3958,
+  "model_mae": 0.4144,
+  "own_average_mae": 0.4466,
+  "error_cut": 0.072,
+  "gain": 0.0322,
+  "gain_95": [
+   0.0275,
+   0.0371
+  ],
+  "inside_80": 0.781,
+  "typical_range_times": 18.3
+ },
+ "others": {
+  "creators": 4379,
+  "model_mae": 0.3436,
+  "own_average_mae": 0.3733,
+  "error_cut": 0.079,
+  "gain": 0.0297,
+  "gain_95": [
+   0.0256,
+   0.0339
+  ],
+  "inside_80": 0.81,
+  "typical_range_times": 11.8
+ },
+ "followers_only_mae": 0.7396
+}

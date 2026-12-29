@@ -1,0 +1,111 @@
+{
+ "topic_blocks": 160,
+ "share_kept": 0.27,
+ "share_kept_95": [
+  0.09,
+  0.41
+ ],
+ "same_direction": 0.62,
+ "now": {
+  "autos": {
+   "word": "steady",
+   "rise": 0.014,
+   "forecast": 0.004
+  },
+  "beauty": {
+   "word": "cooling",
+   "rise": -0.028,
+   "forecast": -0.008
+  },
+  "comedy": {
+   "word": "steady",
+   "rise": -0.004,
+   "forecast": -0.001
+  },
+  "family": {
+   "word": "cooling",
+   "rise": -0.044,
+   "forecast": -0.012
+  },
+  "fashion": {
+   "word": "steady",
+   "rise": -0.018,
+   "forecast": -0.005
+  },
+  "film": {
+   "word": "steady",
+   "rise": 0.006,
+   "forecast": 0.002
+  },
+  "fitness": {
+   "word": "steady",
+   "rise": 0.001,
+   "forecast": 0.0
+  },
+  "food": {
+   "word": "steady",
+   "rise": 0.013,
+   "forecast": 0.003
+  },
+  "gaming": {
+   "word": "steady",
+   "rise": -0.003,
+   "forecast": -0.001
+  },
+  "health": {
+   "word": "steady",
+   "rise": 0.016,
+   "forecast": 0.004
+  },
+  "home": {
+   "word": "steady",
+   "rise": 0.017,
+   "forecast": 0.005
+  },
+  "money": {
+   "word": "steady",
+   "rise": -0.013,
+   "forecast": -0.003
+  },
+  "motivation": {
+   "word": "growing",
+   "rise": 0.042,
+   "forecast": 0.011
+  },
+  "music": {
+   "word": "steady",
+   "rise": -0.007,
+   "forecast": -0.002
+  },
+  "pets": {
+   "word": "cooling",
+   "rise": -0.028,
+   "forecast": -0.008
+  },
+  "sports": {
+   "word": "steady",
+   "rise": 0.011,
+   "forecast": 0.003
+  },
+  "study": {
+   "word": "steady",
+   "rise": 0.015,
+   "forecast": 0.004
+  },
+  "tech": {
+   "word": "steady",
+   "rise": 0.011,
+   "forecast": 0.003
+  },
+  "travel": {
+   "word": "steady",
+   "rise": -0.003,
+   "forecast": -0.001
+  },
+  "vlogs": {
+   "word": "steady",
+   "rise": 0.002,
+   "forecast": 0.001
+  }
+ }
+}

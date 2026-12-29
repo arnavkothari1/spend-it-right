@@ -1,0 +1,153 @@
+{
+ "cuts": [
+  {
+   "cut": "2024-11-26",
+   "train_history": 526,
+   "posts": 1023,
+   "creators": 209,
+   "model_mae": 0.4774,
+   "own_average_mae": 0.4825,
+   "gain": 0.0051,
+   "gain_95": [
+    -0.0082,
+    0.0203
+   ],
+   "lift_rho": 0.214,
+   "inside_80": 0.86,
+   "range_width": 1.746,
+   "followers_mae": 0.7073
+  },
+  {
+   "cut": "2024-11-27",
+   "train_history": 543,
+   "posts": 714,
+   "creators": 179,
+   "model_mae": 0.4505,
+   "own_average_mae": 0.471,
+   "gain": 0.0205,
+   "gain_95": [
+    -0.0027,
+    0.0455
+   ],
+   "lift_rho": 0.268,
+   "inside_80": 0.857,
+   "range_width": 1.704,
+   "followers_mae": 0.6488
+  },
+  {
+   "cut": "2024-11-28",
+   "train_history": 563,
+   "posts": 373,
+   "creators": 90,
+   "model_mae": 0.4649,
+   "own_average_mae": 0.4661,
+   "gain": 0.0012,
+   "gain_95": [
+    -0.0278,
+    0.0321
+   ],
+   "lift_rho": 0.215,
+   "inside_80": 0.89,
+   "range_width": 1.821,
+   "followers_mae": 0.6447
+  },
+  {
+   "cut": "2024-11-29",
+   "train_history": 1402,
+   "posts": 59,
+   "creators": 18,
+   "model_mae": 0.4058,
+   "own_average_mae": 0.44,
+   "gain": 0.0342,
+   "gain_95": [
+    -0.0092,
+    0.0753
+   ],
+   "lift_rho": 0.339,
+   "inside_80": 0.814,
+   "range_width": 1.343,
+   "followers_mae": 0.5437
+  },
+  {
+   "cut": "2024-11-30",
+   "train_history": 3301,
+   "posts": 437,
+   "creators": 100,
+   "model_mae": 0.4774,
+   "own_average_mae": 0.487,
+   "gain": 0.0096,
+   "gain_95": [
+    -0.0175,
+    0.0355
+   ],
+   "lift_rho": 0.188,
+   "inside_80": 0.769,
+   "range_width": 1.424,
+   "followers_mae": 0.7118
+  },
+  {
+   "cut": "2024-12-01",
+   "train_history": 4633,
+   "posts": 403,
+   "creators": 91,
+   "model_mae": 0.4487,
+   "own_average_mae": 0.4665,
+   "gain": 0.0178,
+   "gain_95": [
+    -0.0108,
+    0.0473
+   ],
+   "lift_rho": 0.267,
+   "inside_80": 0.806,
+   "range_width": 1.458,
+   "followers_mae": 0.6647
+  },
+  {
+   "cut": "2024-12-03",
+   "train_history": 5495,
+   "posts": 1333,
+   "creators": 308,
+   "model_mae": 0.4668,
+   "own_average_mae": 0.4988,
+   "gain": 0.032,
+   "gain_95": [
+    0.0137,
+    0.0505
+   ],
+   "lift_rho": 0.369,
+   "inside_80": 0.773,
+   "range_width": 1.394,
+   "followers_mae": 0.6622
+  }
+ ],
+ "all": {
+  "cut": "all",
+  "posts": 4342,
+  "creators": 995,
+  "model_mae": 0.465,
+  "own_average_mae": 0.4826,
+  "gain": 0.0176,
+  "gain_95": [
+   0.0093,
+   0.0267
+  ],
+  "lift_rho": 0.278,
+  "inside_80": 0.821,
+  "range_width": 1.563
+ },
+ "no_news": {
+  "cut": "all, no news",
+  "posts": 3242,
+  "creators": 836,
+  "model_mae": 0.4491,
+  "own_average_mae": 0.4652,
+  "gain": 0.0161,
+  "gain_95": [
+   0.0071,
+   0.0262
+  ],
+  "lift_rho": 0.288,
+  "inside_80": 0.83,
+  "range_width": 1.531
+ }
+}

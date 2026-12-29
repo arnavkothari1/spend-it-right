@@ -1,0 +1,13 @@
+{
+ "creators": 836,
+ "model_mae": 0.4173,
+ "own_average_mae": 0.4193,
+ "error_cut": 0.005,
+ "gain": 0.002,
+ "gain_95": [
+  -0.0054,
+  0.0095
+ ],
+ "inside_80": 0.788,
+ "typical_range_times": 22.2
+}
