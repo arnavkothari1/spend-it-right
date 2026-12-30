@@ -1,4 +1,4 @@
-import { makePlan, whyNot, mostFollowed, why, options, doubts, rupees, each, count, NAMES } from "./engine.js";
+import { makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } from "./engine.js";
 import { readGoal, readReply, question, money } from "./reader.js";
 
 const $ = s => document.querySelector(s);
@@ -23,7 +23,10 @@ function assumptions(b) {
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
   if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
   else if (b.market === "india") s.push("favoured creators whose titles suggest an Indian audience");
-  return s.join(", ").replace(/, ([^,]*)$/, ", and $1") + ".";
+  const out = [s.join(", ").replace(/, ([^,]*)$/, ", and $1") + "."];
+  if (b.cannot.length) out.push(`My data can't pick out ${b.cannot.join(" or ")}, so I did not filter on that.`);
+  if (b.aim) out.push(`You mentioned ${b.aim}. I can only plan for views.`);
+  return out.join(" ");
 }
 
 function rangeBar(a, max) {
@@ -126,7 +129,7 @@ function chips() {
   const f = plan.famous, big = plan.chosen[0];
   const list = idea ? [["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", () => { idea = null; say("Kept as it was."); chips(); }]] : offer ? [["Yes, add them", () => accept()], ["No, keep the plan", () => { offer = null; say("Kept as it was."); chips(); }]] : [
     f && [`Why not Creator ${f.c.id}?`], plan.brief.budget > 600000 && ["Cut the budget to ₹6,00,000"], ["Play it safer"],
-    big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Compare with the most followed"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
+    big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Can we get 1 crore views?"], ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
   $("#chips").replaceChildren(...list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
 }
 
@@ -173,7 +176,7 @@ function reply(text) {
     if (/^(yes|ok|sure|do it|go)/i.test(text.trim())) return change(i.brief, i.note);
     if (/^no\b/i.test(text.trim())) { say("Kept as it was."); return chips(); }
   }
-  const r = readReply(text, plan.brief);
+  const r = readReply(text, plan.brief, plan.chosen.map(a => a.c.id));
   if (r.approve) return approve();
   if (r.brief && !r.ask) {
     if (r.brief.budget < 10000) return say("That is below the cheapest creator I would suggest. What is the most you could spend?");
@@ -204,6 +207,65 @@ function reply(text) {
     say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)} and expect about ${count(p.total.mid)} views, against ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
     return chips();
   }
+  if (r.ask === "target") {
+    const now = chance(plan.chosen, r.views), odds = now > 0.95 ? "very likely" : now < 0.05 ? "very unlikely" : `about ${Math.round(now * 10) || 1} in 10`;
+    const start = `This plan expects ${count(plan.total.mid)} views. The chance of ${count(r.views)} or more is ${odds}.`;
+    if (now >= 0.5) return say(start);
+    const p = budgetFor(data, plan.brief, r.views);
+    if (!p) return say(`${start} Even five times the budget would not make it the likely result, so I would lower the target.`);
+    idea = { brief: p.brief, note: ["raised the budget to reach your target"] };
+    say(`${start} To make it an even chance I would need about ${rupees(p.brief.budget)}. Shall I change the plan?`);
+    return chips();
+  }
+  if (r.ask === "flop") {
+    const a = plan.chosen.find(x => x.c.id === r.id);
+    if (!a) return say("That creator is not in the plan.");
+    const rest = expect(plan.chosen.filter(x => x !== a)), floor = rest.mid + a.posts * 10 ** a.lo;
+    return say(`If Creator ${a.c.id} does badly, about ${count(10 ** a.lo)} views a post, I would still expect about ${count(floor)} in total, against ${count(plan.total.mid)} now. ` +
+      (a.posts > 1 ? "Pay for the first post, wait two weeks, then decide on the second." : `The money at stake is ${rupees(a.cost)}.`));
+  }
+  if (r.ask === "topic") {
+    const on = plan.chosen.filter(a => a.topic === r.topic);
+    if (!on.length) return say(`Nobody in this plan was picked for ${NAMES[r.topic]}.`);
+    const fit = plan.brief.topics[r.topic];
+    return say(`${plural(on.length, "creator")} of ${plan.chosen.length} ${on.length === 1 ? "is" : "are"} there for ${NAMES[r.topic]}, with ${rupees(on.reduce((s, a) => s + a.cost, 0))}. ` +
+      `I judged it a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal${fit < 0.8 ? ", so those creators had to promise more views for the money" : ""}. Say "no ${NAMES[r.topic].split(" ")[0]}" to leave it out.`);
+  }
+  if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget.`);
+  if (r.ask === "summary") {
+    const top = plan.chosen[0], odd = plan.chosen.filter(a => a.doubtful).length;
+    return say(`We would pay ${plural(plan.chosen.length, "creator")} ${rupees(plan.spent)} in total and expect about ${count(plan.total.mid)} views, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ` +
+      `The largest payment is ${rupees(top.cost)}. ${odd ? `${plural(odd, "creator")} need${odd === 1 ? "s" : ""} checking first. ` : ""}Prices are simulated, so real quotes come before any commitment.`);
+  }
+  if (r.ask === "next") {
+    const more = plan.missed.filter(a => !a.doubtful && options(a, plan.brief).length).slice(0, 3);
+    if (!more.length) return say("Nobody else fits these limits.");
+    return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
+  }
+  if (r.ask === "equal") return say("I would not split it equally. Their prices and likely views differ too much, so an equal split buys fewer views. Name anyone you think is overpaid and I'll price the plan without them.");
+  if (r.ask === "trend") {
+    const keep = Math.round(data.trend_kept * 100), word = k => data.trends[k]?.[0] || "not measured";
+    const list = r.topic ? [r.topic] : [...new Set(plan.chosen.map(a => a.topic))];
+    return say(`${list.map(k => `${NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
+  }
+  if (r.ask === "restart") { location.reload(); return; }
+  if (r.ask === "fake") {
+    const odd = plan.chosen.filter(a => a.doubtful);
+    return say((odd.length ? `Check ${odd.map(a => `Creator ${a.c.id} (${doubts(a)[0]})`).join("; ")}. ` : "Nobody in this plan has a pattern I would question. ") + "I look for sudden follower jumps, lost views and unusual views per follower. I can't prove that an audience is real, so ask for their own audience report before paying.");
+  }
+  if (r.ask === "range") return say(`Because views really do swing that much. In my tests, the top of a creator's range was typically ${Math.round(data.test.typical_range_times)} times the bottom, and ${Math.round(data.test.inside_80 * 100)}% of posts landed inside. Say "play it safer" for steadier creators.`);
+  if (r.ask === "rate") return say(`About ${each(plan.spent / plan.total.mid)} for each expected view, at simulated prices. I stop buying above ₹${plan.brief.maxPerView} a view.`);
+  if (r.ask === "when") return say("My forecasts count views about three months after a post, so judge the plan then. I have not tested how fast views arrive.");
+  if (r.ask === "sales") return say("I can't predict sales, downloads or sign-ups. My data has only views. Give each creator their own link or code, and compare results per rupee after the first posts.");
+  if (r.ask === "content") return say("I choose whom to pay and on which topic. I have not tested what they should say or when they should post, so I would leave that to the creator.");
+  if (r.ask === "moreon") {
+    const a = plan.chosen.find(x => x.c.id === r.id);
+    if (!a) return reply(`Why not creator ${r.id}?`);
+    return say(a.posts === 2 ? `Creator ${r.id} already has two posts. I count a second post as worth three quarters of the first, so a third would buy less than another creator does.`
+      : a.doubtful ? `I would not. ${doubts(a)[0][0].toUpperCase() + doubts(a)[0].slice(1)}, so I kept Creator ${r.id} to one test post.`
+      : a.trend === "cooling" ? `I would wait. Their topic is cooling, so see how the first post does before paying for another.`
+      : `A second post would cost about ${rupees(Math.round(a.c.price * 0.9 / 5000) * 5000)}, and I found better uses for that money among the others.`);
+  }
   if (r.ask === "riskiest") {
     const a = plan.chosen.filter(x => x.doubtful).sort((x, y) => y.cost - x.cost)[0] || [...plan.chosen].sort((x, y) => (y.mid - y.lo) * y.cost - (x.mid - x.lo) * x.cost)[0];
     return say(`Creator ${a.c.id}, with ${rupees(a.cost)} at stake. A bad result would be ${count(10 ** a.lo)} views a post, against the ${count(a.views)} I expect.${doubts(a).length ? " What worries me: " + doubts(a).join("; ") + "." : ""} Say "drop creator ${a.c.id}" and I'll move the money.`);
@@ -227,7 +289,7 @@ function reply(text) {
     return say(`Buying the most-followed creators who suit this goal would get ${plural(m.picks.length, "creator")} for ${rupees(m.spent)} and about ${count(m.total.mid)} views. This plan expects ${count(plan.total.mid)} for ${rupees(plan.spent)}.`);
   }
   if (r.ask === "sure") return say(wrong(plan).slice(-1)[0] + ` For this plan, that means ${count(plan.total.lo)} to ${count(plan.total.hi)} views.`);
-  say("I didn't follow that. You can change the budget, a topic, a language or a creator, or ask why.");
+  say('I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"');
 }
 
 async function begin(text) {
