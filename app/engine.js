@@ -22,7 +22,7 @@ export const average = (mid, lo, hi) => 10 ** (mid + Math.log(10) / 2 * ((hi - l
 const INDIAN = new Set(["hindi", "indian-latin", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada"]);
 
 export const rupees = n => "₹" + Math.round(n).toLocaleString("en-IN");
-export const each = n => "₹" + (n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-IN"));
+export const each = n => "₹" + (n < 1 ? n.toFixed(2) : n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-IN"));
 export function count(n) {
   if (n >= 1e7) return +(n / 1e7).toPrecision(2) + " crore";
   if (n >= 1e5) return +(n / 1e5).toPrecision(2) + " lakh";
@@ -107,7 +107,7 @@ function random(seed) {
 }
 
 // Total views: 80% range from 2,000 draws, creators independent, a creator's posts moving together.
-export function expect(chosen) {
+function draws(chosen) {
   const r = random(7), sums = [];
   for (let i = 0; i < 2000; i++) {
     let s = 0;
@@ -117,8 +117,23 @@ export function expect(chosen) {
     }
     sums.push(s);
   }
-  sums.sort((x, y) => x - y);
+  return sums.sort((x, y) => x - y);
+}
+export function expect(chosen) {
+  const sums = draws(chosen);
   return { lo: sums[200], mid: sums[1000], hi: sums[1800] };
+}
+
+// How often the plan would reach a number of views, in the same draws.
+export const chance = (chosen, views) => draws(chosen).filter(s => s >= views).length / 2000;
+
+// The smallest budget, up to five times today's, whose plan is expected to reach a number of views.
+export function budgetFor(data, brief, views) {
+  for (let k = 1.1; k <= 5; k *= 1.15) {
+    const budget = Math.ceil(brief.budget * k / 50000) * 50000, p = makePlan(data, { ...brief, budget });
+    if (p.total.mid >= views) return p;
+  }
+  return null;
 }
 
 export function makePlan(data, brief) {

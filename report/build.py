@@ -74,7 +74,7 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <h2>What the manager sees</h2>
 <p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Creators are numbered, never named. Prices are simulated.</figcaption></figure>
-<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "What if I had 15 lakh?", "Who is the riskiest?" The planner answers from its own figures, updates the plan, and can undo a change.</p>
+<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so.</p>
 
 <h2>Three agents, one answer</h2>
 <table><tr><th>Agent<th>What it works out<th>How it shapes the plan</tr>
@@ -99,7 +99,7 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <p><b>Later posts.</b> Trained on {ev["train_rows"]:,} posts from January to July 2019, tested on each creator's first August post. Error is the average miss in log10 views, so 0.30 means being out by a factor of two.</p>
 <table><tr><th>Creators<th>Number<th>Our error<th>Own average<th>Reduction<th>Inside 80% range</tr>
 {group("all", "All")}{group("indian_audience", "Titles suggest an Indian audience")}{group("others", "Others")}</table>
-<p>The gain over own average is {A["gain"]:.3f}, with a 95% interval of {A["gain_95"][0]:.3f} to {A["gain_95"][1]:.3f}. The ranges are wide: the top is typically {A["typical_range_times"]:.0f} times the bottom. Views are hard to predict, and the plan says so.</p>
+<p>The gain over own average is {A["gain"]:.3f}, with a 95% interval of {A["gain_95"][0]:.3f} to {A["gain_95"][1]:.3f}. The ranges are wide: the top is typically {math.floor(A["typical_range_times"] + 0.5)} times the bottom. Views are hard to predict, and the plan says so.</p>
 <figure>{errors_chart()}<figcaption>Forecast error on {lm["creators"]} creators drawn at random (lower is better). The language model, {lm["language_model_name"].split("/")[1]}, was given the creator's history as text. It usually guessed too high. It is a small open model, and a larger one might do better.</figcaption></figure>
 <p><b>Spending.</b> We ran 400 random trials. In each, every method had the same budget, the same creators and the same simulated prices, and we counted the views their picks really got.</p>
 <figure>{plans_chart()}<figcaption>Views from our plans divided by views from other plans. Dots are typical results and lines are 95% intervals, on a doubling scale. Right of 1× is better for us.</figcaption></figure>
@@ -114,7 +114,7 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
-<li><b>The goal reader uses rules.</b> It handles common products and phrases, not every sentence.</li></ul>
+<li><b>The goal reader uses rules.</b> We wrote 15 goals and 20 replies after building it. It placed 10 goals, asked one question about four and misplaced one. It handled about half the replies, could not follow eight and misread three. We then fixed the misreadings, but others will exist. The page always says what changed, and every change can be undone.</li></ul>
 <p>The repository's README has the steps to reproduce every figure here.</p></html>"""
 
 

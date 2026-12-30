@@ -31,7 +31,7 @@ Python 3.11 or later, and Node 18 or later for the app's tests. Run these in ord
     python pipeline/trends.py
     python pipeline/export.py       # writes app/creators.json
     python pipeline/bundle.py       # writes preview.html
-    node --test tests/plan.test.mjs
+    node --test tests/*.test.mjs
 
 For the second dataset, put `videos.pkl` from
 [Zenodo record 14602718](https://zenodo.org/records/14602718) in `data/`, then run

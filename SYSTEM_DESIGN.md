@@ -37,6 +37,7 @@ All prices. A second post is worth 75% of the first. How well topics fit product
 country, which is guessed from the language of titles.
 
 ## Limits
-- The goal reader handles common products and phrases, not every sentence.
+- The goal reader handles common products and phrases, not every sentence. When it can't place a product it
+  asks one question, and a question from the manager never changes the plan by itself.
 - It plans as if today were 1 August 2019, the last date the main dataset supports.
 - It predicts views, not sales.

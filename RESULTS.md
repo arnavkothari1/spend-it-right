@@ -14,7 +14,7 @@ Trained on 56,280 posts from January to July 2019. Tested on each creator's firs
 | Others | 4,379 | 0.344 | 0.373 | 8% | 81% |
 
 - The 95% interval for the overall gain is 0.0276 to 0.034.
-- Ranges are wide: the top is typically about 14 times the bottom.
+- Ranges are wide: the top is typically about 15 times the bottom.
 - An earlier version also used the post's title and length and cut the error by 12%. A planner does
   not know those in advance, and its large forecast gains did not hold up when used for planning, so we removed them.
 
@@ -67,3 +67,11 @@ On 836 creators from late 2024, using only the features both datasets share, the
   planning date. This affects our model and the own-average baseline alike.
 - Follower counts and channel totals are weekly snapshots dated before the planning date.
 - All prices are simulated.
+
+## Understanding the manager
+The goal reader uses rules. After building it, we wrote 15 new goals and 20 new replies and scored them once.
+- Goals: 10 placed correctly, 4 answered with one clarifying question, 1 misplaced.
+- Replies: about half handled, 8 not followed, 3 misread.
+
+We then fixed the misreadings, so those sentences no longer count as a test. `tests/reader.test.mjs` holds
+the cases that must keep working.
