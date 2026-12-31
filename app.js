@@ -214,6 +214,7 @@ function reply(text, quiet) {
     return chips();
   }
   if (r.ask === "target") {
+    r.views ??= plan.total.mid * r.lift;
     const now = chance(plan.chosen, r.views), odds = now > 0.95 ? "very likely" : now < 0.05 ? "very unlikely" : `about ${Math.round(now * 10) || 1} in 10`;
     const start = `This plan expects ${count(plan.total.mid)} views. The chance of ${count(r.views)} or more is ${odds}.`;
     if (now >= 0.5) return say(start);
@@ -248,7 +249,9 @@ function reply(text, quiet) {
     if (!more.length) return say("Nobody else fits these limits.");
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
-  if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it 8 lakh" or "cut it by 20%".`);
+  if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
+  if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits(plan)}`);
+  if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
   if (r.ask === "total") return say(`About ${count(plan.total.mid)} in total, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits(plan)}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
