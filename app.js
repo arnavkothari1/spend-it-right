@@ -1,4 +1,5 @@
-import { makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } from "./engine.js";
+import { INDIAN, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } from "./engine.js";
+import { meaning, wake } from "./understand.js";
 import { readGoal, readReply, question, money } from "./reader.js";
 
 const $ = s => document.querySelector(s);
@@ -75,12 +76,16 @@ function gaveUp(p) {
   return out;
 }
 
+const biggest = () => [...plan.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
+// The creators' own figures add up to less than the total, which a reader would otherwise take for a mistake.
+const hits = p => `If every post landed on its own middle figure, they would add up to only about ${count(p.chosen.reduce((s, a) => s + a.views * a.posts, 0))}. The rest is the chance that one or two go very big.`;
 function wrong(p) {
   const top = [...p.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
   const t = data.test;
   return [
     `Creator ${top.c.id} is expected to bring the most views. If their first post is below ${count(10 ** top.lo)} after three months, my forecast for them was wrong. Hold their second post, if any, until the first has had two weeks.`,
     `If the whole plan is under ${count(p.total.lo)} views three months after each post, treat my forecast as wrong. Bad luck alone should do that only about one time in ten.`,
+    `The total depends on big hits. ${hits(p)}`,
     `If real quotes differ from my simulated prices, the choice of creators can change. Get quotes before you commit.`,
     `I tested on later posts from ${t.creators.toLocaleString("en-IN")} creators. My error was ${Math.round(t.error_cut * 100)}% smaller than assuming each creator repeats their average, and ${Math.round(t.inside_80 * 100)}% of posts landed inside the range I gave. I predict views, not sales.`,
   ];
@@ -164,9 +169,9 @@ function accept() { const id = offer; offer = null; change({ ...plan.brief, must
 function undo() { plan = history.pop(); approved = false; offer = null; draw("Back to the previous version."); say("Back to the previous version."); }
 function approve() { if (!plan.chosen.length) return say("There is nothing to approve yet."); approved = true; draw(); say("Approved. Nothing has been sent or paid."); $(".done").scrollIntoView({ block: "center" }); }
 
-function reply(text) {
+function reply(text, quiet) {
   if (!text.trim()) return;
-  say(text, true);
+  if (!quiet) say(text, true);
   if (offer) {
     if (/^(yes|ok|sure|add|do it)/i.test(text.trim())) return accept();
     if (/^no\b/i.test(text.trim())) { offer = null; say("Kept as it was."); return chips(); }
@@ -242,6 +247,16 @@ function reply(text) {
     if (!more.length) return say("Nobody else fits these limits.");
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
+  if (r.ask === "total") return say(`About ${count(plan.total.mid)} in total, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits(plan)}`);
+  if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
+  if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
+  if (r.ask === "track") return say(`Compare each post's views with the range on this page. If Creator ${biggest().c.id}'s first post stays under ${count(10 ** biggest().lo)} after three months, my forecast for them was wrong. For sales, give each creator their own link or code.`);
+  if (r.ask === "deal") return say("I don't negotiate or write contracts. You could use this plan to bargain: pay for one post first, and tie the next payment to the low end of that creator's range. If the prices don't work, tell me whom to drop.");
+  if (r.ask === "indian") {
+    const n = plan.chosen.filter(a => INDIAN.has(a.c.lang)).length;
+    return say(`${n} of the ${plan.chosen.length} write titles in a way that suggests an Indian audience. That is a guess: my data has no country for a creator or their viewers.`);
+  }
+  if (r.ask === "audience") return say(`I can't see who watches them. I looked for topics those buyers are likely to watch: ${[...new Set(plan.chosen.map(a => NAMES[a.topic] || a.topic))].join(", ")}. Ask each creator for their own audience report before paying.`);
   if (r.ask === "equal") return say("I would not split it equally. Their prices and likely views differ too much, so an equal split buys fewer views. Name anyone you think is overpaid and I'll price the plan without them.");
   if (r.ask === "trend") {
     const keep = Math.round(data.trend_kept * 100), word = k => data.trends[k]?.[0] || "not measured";
@@ -289,7 +304,24 @@ function reply(text) {
     return say(`Buying the most-followed creators who suit this goal would get ${plural(m.picks.length, "creator")} for ${rupees(m.spent)} and about ${count(m.total.mid)} views. This plan expects ${count(plan.total.mid)} for ${rupees(plan.spent)}.`);
   }
   if (r.ask === "sure") return say(wrong(plan).slice(-1)[0] + ` For this plan, that means ${count(plan.total.lo)} to ${count(plan.total.hi)} views.`);
-  say('I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"');
+  return guess(text);
+}
+
+const HELP = 'I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"';
+// The rules found nothing, so ask the trained reader. It answers a clear question, and offers choices for the rest.
+async function guess(text) {
+  const slow = setTimeout(() => say("One moment, I'm reading that more closely."), 700);
+  const m = await meaning("replies", text);
+  clearTimeout(slow);
+  if (!m) return say(HELP);
+  const [first] = m.list, [kind, act] = m.acts[first.name];
+  if (first.name === "other") return say(HELP);
+  if (first.name === "approve" && first.p >= 0.35) return say("Say \"approve\" when you are happy with the plan. Then get real quotes and check any flagged creators. I don't contact or pay anyone.");
+  if (kind === "?" && first.p >= 0.35) { say(`I took that as "${act}"`); return reply(act, true); }
+  const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
+  say("I'm not sure what you meant. Is it one of these?");
+  $("#chips").replaceChildren(...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
+    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } }));
 }
 
 async function begin(text) {
@@ -300,10 +332,15 @@ async function begin(text) {
     if (pending.need === "budget" && !b.budget) { const n = money("₹" + text.replace(/[₹,\s]/g, "")); if (n) b.budget = n; }
     if (pending.need === "budget" && money(text)) b.budget = money(text);
   } else b = readGoal(text);
-  const q = question(b), ask = $("#ask");
+  const q = question(b), ask = $("#ask"), hints = $("#hints");
+  hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
+    if (q.need === "goal") {
+      const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
+      if (m && pending?.goal === b.goal) hints.replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
+    }
     return;
   }
   plan = makePlan(data, b);
@@ -314,3 +351,5 @@ $("#goal-form").addEventListener("submit", e => { e.preventDefault(); if ($("#go
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
+// On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
+if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500));

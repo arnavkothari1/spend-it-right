@@ -19,7 +19,7 @@ export const CHECKS = {
 };
 // Average views, not typical views: a few big posts carry much of a campaign's total.
 export const average = (mid, lo, hi) => 10 ** (mid + Math.log(10) / 2 * ((hi - lo) / (2 * Z80)) ** 2);
-const INDIAN = new Set(["hindi", "indian-latin", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada"]);
+export const INDIAN = new Set(["hindi", "indian-latin", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada"]);
 
 export const rupees = n => "₹" + Math.round(n).toLocaleString("en-IN");
 export const each = n => "₹" + (n < 1 ? n.toFixed(2) : n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-IN"));
