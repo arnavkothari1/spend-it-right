@@ -9,7 +9,8 @@ Report: [report/report.pdf](report/report.pdf). Video: [report/video.mp4](report
 Results are in [RESULTS.md](RESULTS.md); how it works is in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 
 ## Run the app
-Double-click `preview.html`, a one-file copy made by `python pipeline/bundle.py`.
+Double-click `preview.html`, a one-file copy made by `python pipeline/bundle.py`. It leaves out the
+second reader, which is too large for one file, so it understands fewer replies.
 
 To run it from source, which needs only Python:
 
@@ -30,6 +31,7 @@ Python 3.11 or later, and Node 18 or later for the app's tests. Run these in ord
     python pipeline/audit.py
     python pipeline/trends.py
     python pipeline/export.py       # writes app/creators.json
+    python pipeline/replies/train.py  # trains the second reader; writes app/model/heads.json
     python pipeline/bundle.py       # writes preview.html
     node --test tests/*.test.mjs
 
@@ -47,4 +49,5 @@ A rebuild on another computer therefore numbers creators differently.
 ## Data credits
 - YouNiverse, Manoel Horta Ribeiro and Robert West, 2021, CC BY 4.0. We use a subset.
 - YouTube Videos With View Count Time Series, Gustav Sloth, CC BY 4.0.
-- Qwen3-4B, Apache 2.0, is used only as the language-model baseline.
+- Qwen3-4B, Apache 2.0, is the language-model baseline. It also wrote the replies we tested the planner on.
+- bge-small-en-v1.5 and onnxruntime-web, both MIT, run the second reader. See `app/model/README.md`.

@@ -74,7 +74,7 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <h2>What the manager sees</h2>
 <p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Creators are numbered, never named. Prices are simulated.</figcaption></figure>
-<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so.</p>
+<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so. Rules read most replies. When they fail, a small language model in the browser suggests what the manager may have meant, but it never sets a figure.</p>
 
 <h2>Three agents, one answer</h2>
 <table><tr><th>Agent<th>What it works out<th>How it shapes the plan</tr>
@@ -114,7 +114,7 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
-<li><b>The goal reader uses rules.</b> We wrote 15 goals and 20 replies after building it. It placed 10 goals, asked one question about four and misplaced one. It handled about half the replies, could not follow eight and misread three. We then fixed the misreadings, but others will exist. The page always says what changed, and every change can be undone.</li></ul>
+<li><b>It still misreads some replies.</b> On 60 replies written by a language model, it answered 27 properly, offered the right meaning as a button for 5, could not follow 11 and misread 17. We then fixed most of those, but others will exist. The page always says what changed, large budget changes are confirmed first, and every change can be undone.</li></ul>
 <p>The repository's README has the steps to reproduce every figure here.</p></html>"""
 
 

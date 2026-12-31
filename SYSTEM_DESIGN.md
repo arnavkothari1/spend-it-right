@@ -3,6 +3,10 @@
 ## From sentence to plan
 1. **Goal reader** (`app/reader.js`) turns the manager's words into a brief: budget, topics,
    language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing.
+   When the rules can't place a sentence, a **second reader** (`app/understand.js`) turns it into numbers
+   with a small open language model and picks the likeliest meanings with two classifiers we trained.
+   It runs in the browser. It answers a question it is sure of, saying how it took it, and otherwise
+   offers three meanings as buttons. It never changes the plan or sets a figure by itself.
 2. **Influencer Intel** (`pipeline/features.py`, `model.py`) forecasts a creator's next post on a
    topic, with an 80% range. This is the model we trained.
 3. **Trend Scout** (`pipeline/trends.py`) says whether a topic is growing, steady or cooling.
@@ -38,6 +42,9 @@ country, which is guessed from the language of titles.
 
 ## Limits
 - The goal reader handles common products and phrases, not every sentence. When it can't place a product it
-  asks one question, and a question from the manager never changes the plan by itself.
+  asks one question. A question from the manager never changes the plan by itself, and a change that moves
+  the budget more than threefold is confirmed first.
+- The second reader is a 49 MB download, so it loads in the background on a computer and only when needed on
+  a phone. If it fails to load, the rules still work.
 - It plans as if today were 1 August 2019, the last date the main dataset supports.
 - It predicts views, not sales.

@@ -72,3 +72,14 @@ test("creator counts, popularity and examples are not misread", () => {
   assert.ok(say("Can you provide examples of past successful campaigns?").unclear);
   assert.equal(say("Creator 0234's post should include college events").ask, "content");
 });
+
+test("prices, views and languages for part of the plan are not taken as the whole budget", () => {
+  assert.equal(say("Raise payment to Rs 12,00,000 for better results.").brief.budget, 12e5);
+  assert.deepEqual(say("Remove Creator 0110, they're too expensive.").brief.without, ["0110"]);
+  assert.equal(say("Raise payment to Rs 10,000 each for better reach.").ask, "prices");
+  assert.equal(say("Increase views for all creators by 20%.").lift, 1.2);
+  assert.equal(say("Ask for a breakdown of view counts per creator.").ask, "viewsplit");
+  assert.equal(say("Ask for more details on Creator 0567's audience.").ask, "audience");
+  assert.equal(say("Include regional languages like Tamil and Telugu.").ask, "languages");
+  assert.deepEqual(say("only Tamil creators").brief.languages, ["tamil"]);
+});

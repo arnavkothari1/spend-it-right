@@ -69,9 +69,20 @@ On 836 creators from late 2024, using only the features both datasets share, the
 - All prices are simulated.
 
 ## Understanding the manager
-The goal reader uses rules. After building it, we wrote 15 new goals and 20 new replies and scored them once.
-- Goals: 10 placed correctly, 4 answered with one clarifying question, 1 misplaced.
-- Replies: about half handled, 8 not followed, 3 misread.
+We asked Qwen3-4B to play ten kinds of manager and write replies to a plan. We scored each set once,
+by our own reading, then fixed what went wrong. So the second set tests the fixes from the first.
 
-We then fixed the misreadings, so those sentences no longer count as a test. `tests/reader.test.mjs` holds
-the cases that must keep working.
+| Outcome | First 60 | Next 60 |
+|---|---|---|
+| Answered properly | 23 | 27 |
+| Right meaning offered as a button | 6 | 5 |
+| Not followed | 10 | 11 |
+| Misread | 21 | 17 |
+
+About one reply in four was still misread. We have since fixed most of those too, but have not scored a new set,
+so expect more misreadings. That is why the page says what it changed, a question never changes the plan,
+a budget change of more than threefold is confirmed first, and every change can be undone.
+All 120 replies and scores are in `pipeline/replies/unseen.json`. `tests/` holds the cases that must keep working.
+
+The same model wrote 53 goals with unusual or everyday products. The planner matched 24 to a fitting topic,
+misplaced 4 and asked one question about the other 25. We then added the missing products.
