@@ -483,5 +483,247 @@
    "reply": "Update the budget to include logistics and taxes.",
    "result": "not followed"
   }
+ ],
+ "third set, after fixing the second": [
+  {
+   "reply": "Add a 10% contingency fund.",
+   "result": "misread"
+  },
+  {
+   "reply": "Add a deadline for the promotion campaign.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add more creators for better reach.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust payment amounts to match view targets.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the creator list to include more influencers with college followings.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change the creators to younger, more influencer-style.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change the payment amount to Rs 99,000 per creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the topic to focus on college student safety.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Check the total payment—Rs 9,90,000 seems low for 10 creators.",
+   "result": "misread"
+  },
+  {
+   "reply": "Ensure all posts target college students.",
+   "result": "offered"
+  },
+  {
+   "reply": "Focus on natural and healthy skin themes.",
+   "result": "misread"
+  },
+  {
+   "reply": "Include a call to action in each video.",
+   "result": "answered"
+  },
+  {
+   "reply": "Increase budget for higher view counts.",
+   "result": "answered"
+  },
+  {
+   "reply": "Lower payment for Creator 0110.",
+   "result": "answered"
+  },
+  {
+   "reply": "Pay 990k for 10 creators—too much for a small business.",
+   "result": "answered"
+  },
+  {
+   "reply": "Replace Creator 0567 with a newer influencer.",
+   "result": "answered"
+  },
+  {
+   "reply": "Should the topics be more focused on skincare benefits or lifestyle?",
+   "result": "misread"
+  },
+  {
+   "reply": "Switch to Instagram for better reach.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Target audience is college students—adjust creator selection to better match that demographic.",
+   "result": "answered"
+  },
+  {
+   "reply": "Target the college demographic with more relatable content.",
+   "result": "answered"
+  },
+  {
+   "reply": "The likely range for views is too vague—specify numbers.",
+   "result": "answered"
+  },
+  {
+   "reply": "The payment per creator is Rs 99,000—does that cover their time?",
+   "result": "answered"
+  },
+  {
+   "reply": "This plan lacks a clear ROI measurement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Update the payment breakdown for clarity.",
+   "result": "answered"
+  },
+  {
+   "reply": "Use more trending topics for higher engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "What if some creators aren’t relevant to college students?",
+   "result": "offered"
+  },
+  {
+   "reply": "What’s the plan if creators don’t meet view targets?",
+   "result": "answered"
+  },
+  {
+   "reply": "Why choose these specific creators? Need more details.",
+   "result": "offered"
+  },
+  {
+   "reply": "Why choose these specific creators? Provide more details.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why not include a performance-based payment structure?",
+   "result": "answered"
+  },
+  {
+   "reply": "Add a follow-up survey for post-campaign feedback.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add a hashtag for brand awareness.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add a video tutorial instead of just reviews.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the payment to match current creator rates.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the topics to include more practical sunscreen usage tips.",
+   "result": "offered"
+  },
+  {
+   "reply": "Are the expected views realistic for YouTube creators?",
+   "result": "answered"
+  },
+  {
+   "reply": "Are the topics clearly aligned with sunscreen use?",
+   "result": "offered"
+  },
+  {
+   "reply": "Are the topics too generic for college students?",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change payment structure to per view.",
+   "result": "misread"
+  },
+  {
+   "reply": "Change the payment amount to Rs 10,000 per creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Check if creator names are unique and relevant.",
+   "result": "offered"
+  },
+  {
+   "reply": "Check if the payment per creator is fair given the total budget.",
+   "result": "answered"
+  },
+  {
+   "reply": "Cut payments to 8 creators, split the budget evenly.",
+   "result": "misread"
+  },
+  {
+   "reply": "Cut the budget and focus on top-performing creators.",
+   "result": "answered"
+  },
+  {
+   "reply": "How will you track engagement with the creators?",
+   "result": "answered"
+  },
+  {
+   "reply": "How will you track engagement with the sunscreen?",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a YouTube analytics tool in the plan.",
+   "result": "offered"
+  },
+  {
+   "reply": "Include a clause for content review before posting.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a clause for performance-based bonuses.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a discount code in the posts.",
+   "result": "offered"
+  },
+  {
+   "reply": "Increase the expected views by 30%.",
+   "result": "misread"
+  },
+  {
+   "reply": "Replace Creator 0567 with a better fit.",
+   "result": "answered"
+  },
+  {
+   "reply": "Review topic suggestions for relevance.",
+   "result": "offered"
+  },
+  {
+   "reply": "The creator names are unclear—need more details.",
+   "result": "offered"
+  },
+  {
+   "reply": "The view numbers seem too high for YouTube content.",
+   "result": "offered"
+  },
+  {
+   "reply": "Update creator list to include newer influencers.",
+   "result": "not followed"
+  },
+  {
+   "reply": "What’s the exact target audience for these posts?",
+   "result": "answered"
+  },
+  {
+   "reply": "What’s the expected ROI from this campaign?",
+   "result": "answered"
+  },
+  {
+   "reply": "What’s the expected conversion rate from this campaign?",
+   "result": "answered"
+  },
+  {
+   "reply": "Why not use a higher budget to reach more students?",
+   "result": "not followed"
+  }
  ]
 }

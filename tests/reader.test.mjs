@@ -83,3 +83,12 @@ test("prices, views and languages for part of the plan are not taken as the whol
   assert.equal(say("Include regional languages like Tamil and Telugu.").ask, "languages");
   assert.deepEqual(say("only Tamil creators").brief.languages, ["tamil"]);
 });
+
+test("reserves, rates and other platforms are understood", () => {
+  assert.equal(say("Add a 10% contingency fund.").brief.budget, 9e5);
+  assert.equal(say("Increase the expected views by 30%.").lift, 1.3);
+  assert.equal(say("Change payment structure to per view.").ask, "deal");
+  assert.equal(say("Switch to Instagram for better reach.").ask, "platform");
+  assert.equal(say("Check the total payment, Rs 9,90,000 seems low for 10 creators.").ask, "whatif");
+  assert.equal(question(readGoal("a campaign for our app, 2.5 lakh"))?.need, "goal");
+});

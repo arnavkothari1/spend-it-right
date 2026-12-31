@@ -19,13 +19,13 @@ const PRODUCTS = [
   ["wedding|bridal|mehendi", { fashion: 1, beauty: 0.8, vlogs: 0.5 }],
   ["dating|matrimon|social app|messaging", { vlogs: 1, comedy: 0.8, fashion: 0.5, music: 0.4 }],
   ["spiritual|chanting|astrolog|temple|puja|pooja", { motivation: 1, vlogs: 0.5 }],
-  ["apps?\\b", { tech: 0.6 }],
+  ["apps?\\b", { tech: 0.6 }, true],
   ["comedy|stand.?up|open mic", { comedy: 1, vlogs: 0.4, film: 0.3 }],
   ["farm|agri|fertili[sz]er|seeds?\\b|irrigation", { home: 0.8, autos: 0.6, food: 0.5, vlogs: 0.5 }],
   ["movie|web series|streaming|ott\\b|film|theatre", { film: 1, comedy: 0.6, music: 0.5 }],
   ["songs?\\b|album|concert|music|guitar|podcast", { music: 1, comedy: 0.4, vlogs: 0.4 }],
   ["medicine|health|vitamin|clinic|hospital|doctor|hearing aid|spectacles|wellness|ayurved|diabet|sugar ?free|sanitary|menstrual|period (care|pads?)|(\\w+ )?tooth|meditat|physio|oral care|dental|mouthwash|blood|therapy|massage|spa\\b|healing|mental", { health: 1, fitness: 0.7, food: 0.3, vlogs: 0.3 }],
-].map(([words, topics]) => [new RegExp(`\\b(?:${words})`), topics]);
+].map(([words, topics, vague]) => [new RegExp(`\\b(?:${words})`), topics, vague]);
 const PEOPLE = [
   [/college (students?|kids|girls|boys|crowd|audience|going)|student|campus|gen ?z|teen|young/, { study: 0.3, vlogs: 0.3, comedy: 0.2 }, ["family"], "college students"],
   [/for (mothers|moms|mums|parents)|(new|young|working|busy) (mothers|moms|mums|parents)|famil|newlywed|couples|housewi|homemaker/, { family: 0.8, home: 0.5, food: 0.5 }, [], "families"],
@@ -76,7 +76,7 @@ export function readGoal(text) {
   const [main, ...no] = t.split(/\b(?:avoid(?:ing)?|but not|except|no )\b/);
   const add = (o, k = 1) => { for (const [n, w] of Object.entries(o)) topics[n] = Math.max(topics[n] || 0, w * k); };
   let product = false;
-  for (const [rx, o] of PRODUCTS) if (rx.test(main)) { add(o, product ? 0.8 : 1); product = true; }
+  for (const [rx, o, vague] of PRODUCTS) if (rx.test(main)) { add(o, product ? 0.8 : 1); product ||= !vague; }
   for (const [rx, o, a, name] of PEOPLE) if (rx.test(main)) { add(o); a.forEach(x => avoid.add(x)); who.push(name); }
   // Nothing I know was named: fall back to any topic mentioned.
   if (!product && !who.length) topicsIn(main).forEach(x => { topics[x] = 1; product = true; });
@@ -145,10 +145,17 @@ function understood(text, brief, order) {
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
   if (!ids.length) {
-    if (/how many views (do|will|can|should|are|would|is)|(total|expected|average|overall) (views?|reach|view count)|^how many views/.test(t)) return { ask: "total" };
-    if (/(breakdown|split|list) (of|by) (the )?views?|views? (for|per|by|from) (each|every|creator)|each creator'?s views/.test(t)) return { ask: "viewsplit" };
     const lift = /\bviews?\b|reach/.test(t) && t.match(/(increase|raise|grow|boost|more|lift)\b.*?(\d+) ?(%|percent)/);
     if (lift) return { ask: "target", lift: 1 + lift[2] / 100 };
+    const spare = /contingency|reserve|buffer|set aside|keep aside/.test(t) && t.match(/(\d+) ?(%|percent)/);
+    if (spare) { b.budget = Math.round(b.budget * (1 - spare[1] / 100)); return { ask: "whatif", brief: b, note: [`held ${spare[1]}% of the budget in reserve`] }; }
+    if (/instagram|insta\b|tiktok|facebook|linkedin|twitter|reels|other platforms?/.test(t)) return { ask: "platform" };
+    if (/(pay|payment|paid|fee).*per view/.test(t)) return { ask: "deal" };
+    if (/(seems|looks|is|too|bit) (too )?low\b/.test(t) && all && Math.abs(all / brief.budget - 1) < 0.05 || /^why (not|don't we) .*(higher|bigger|larger) budget|^(increase|raise) (the |our |my )?budget (for|to (get|reach))/.test(t)) { b.budget = Math.round(b.budget * 1.5); return { ask: "whatif", brief: b, note: ["raised the budget by half"] }; }
+    if (/\b(younger|older)\b/.test(t)) return { ask: "unknown" };
+    if (/\btopics?\b/.test(t) && !topicsIn(t).length && /generic|varied|variety|practical|tips|include|specific/.test(t)) return { ask: "content" };
+    if (/how many views (do|will|can|should|are|would|is)|(total|expected|average|overall) (views?|reach|view count)|^how many views/.test(t)) return { ask: "total" };
+    if (/(breakdown|split|list) (of|by) (the )?views?|views? (for|per|by|from) (each|every|creator)|each creator'?s views/.test(t)) return { ask: "viewsplit" };
     if (/\b(each|per post|per creator|apiece)\b/.test(t) && /\d{4,}|\d,\d{3}/.test(t)) return { ask: /views/.test(t) ? "viewsplit" : "prices" };
     if (/(budget|money|payment) (split|breakdown|divided)|breakdown|(cost|price|fee|payment) (of|for) (each|every)|each (post|creator|one|video) (cost|charge|get)|how much (does|will|would) (this|it|everything)( all)? cost/.test(t)) return { ask: "split" };
     if (!/^(change|use|pick|switch|replace|get|choose)\b/.test(t) && /engagement|likes and comments|comment rate|watch time|retention/.test(t)) return { ask: "engagement" };
@@ -231,7 +238,7 @@ function understood(text, brief, order) {
   if (/bolder|take more risk|bigger bets/.test(t)) { b.care = "balanced"; b.maxShare = 0.45; notes.push("allowed bigger bets"); }
   const tiny = /(too many|no|not|don't want|avoid|without|fewer|less|drop|remove)\b.*\b(small|micro|tiny|unknown)/.test(t);
   if (tiny) { b.minFollowers = 200000; b.maxFollowers = null; notes.push("kept to creators with at least 2 lakh followers"); }
-  else if (/small(er)? creators|niche (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
+  else if (/small(er)? creators|(niche|newer|new|upcoming) (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
   if (/any size/.test(t)) { b.maxFollowers = b.minFollowers = null; notes.push("allowed creators of any size"); }
   if (/big(ger)? (names?|creators)|only famous|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
   if (/spend (it )?all|whole budget|use (all|everything)|full budget/.test(t)) { b.maxPerView = 1000; notes.push("stopped holding money back"); }
