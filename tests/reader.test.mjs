@@ -37,3 +37,17 @@ test("questions never change the plan", () => {
   for (const text of ["why so many study creators?", "who gets the most money?", "how did you choose?", "is beauty growing?", "what do I get for 5 lakh more?", "which topics are music?"])
     assert.ok(!say(text).brief || say(text).ask, text);
 });
+
+test("a question never changes the plan by itself", () => {
+  for (const t of ["should we cut to 6 lakh", "can we drop 0567", "Should the posts be educational or fun?", "Is 9.9 lakh the total?"])
+    assert.equal(say(t).ask, "whatif", t);
+  assert.deepEqual(say("can you drop 0567").brief.without, ["0567"]);
+});
+
+test("common questions reach the right answer", () => {
+  for (const [t, ask] of [["How many views do you expect?", "total"], ["What's the budget split?", "split"], ["What is their engagement rate?", "engagement"],
+    ["How do we track the results?", "track"], ["Can we pay them by results?", "deal"], ["Are the creators Indian?", "indian"],
+    ["Are these creators popular among college students?", "audience"], ["Is skincare popular?", "trend"], ["What's the expected return on investment?", "sales"],
+    ["Why are these specific creators chosen?", "how"], ["Is the budget spread evenly?", "equal"], ["Why is money left over?", "unspent"]])
+    assert.equal(say(t).ask, ask, t);
+});

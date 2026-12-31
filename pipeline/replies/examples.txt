@@ -1,0 +1,360 @@
+# Example replies for each thing a manager may mean. Written by hand; train.py learns from them.
+# Format: = intent | the sentence the planner acts on. "?" marks a question, "!" a change to the plan.
+= ? how | How did you choose?
+what's the logic behind this plan
+walk me through your thinking
+on what basis were these people selected
+how was this list made
+explain the selection process
+what criteria did you use
+what made you go with these creators
+show me how you got here
+why this mix of creators
+how are the creators ranked
+what factors matter in your choice
+i don't understand how you came up with this
+what data is this built on
+how do you decide the amounts
+how is the money divided between them
+what drives the payment each one gets
+= ? case | Convince me
+is this a good plan
+why should we go with this
+sell me on this
+i'm not sure about this plan
+is it worth spending this money
+does this make sense for us
+would you spend your own money on this
+what's the strongest argument for this
+are these really the best people
+is there any proof this is better
+why is this better than doing it ourselves
+do you honestly recommend this
+i need more reasons before i agree
+what do we gain from this
+= ? sure | How sure are you?
+how confident are you in these numbers
+can i rely on these forecasts
+what are the chances this is wrong
+how accurate have you been before
+have you tested this
+what if your prediction is off
+what's the track record of your model
+are these estimates realistic
+what could go wrong
+what's the worst that can happen
+how bad could it get
+is there any guarantee
+what is the margin of error
+these views look too optimistic
+how do i know this will work
+= ? range | Why is the range so wide?
+that is a huge gap between low and high
+the likely range is useless it's so big
+why can't you give me a tighter estimate
+give me one number not a range
+why does it go from 17 lakh to 5 crore
+the lower and upper numbers are very far apart
+can you narrow down the estimate
+such a wide spread of views
+= ? riskiest | Who is the riskiest?
+which creator worries you most
+who is most likely to disappoint
+who is the weakest link here
+which one would you drop first
+who should i keep an eye on
+who might not deliver
+which pick are you least sure about
+is there anyone in the list i should be careful about
+who has the shakiest numbers
+which creator is a gamble
+= ? fake | Are any of them fake?
+do these creators have real followers
+have they bought followers
+is their audience genuine
+any bot accounts in here
+did you check for fake views
+can we trust their subscriber numbers
+how do we know the engagement is real
+any red flags with these people
+has anyone been caught cheating
+= ? prices | Are these real prices?
+where are these rates from
+did they actually quote this
+have you negotiated with them
+is this what they really charge
+who told you the cost
+are the payments final
+will they accept this amount
+can we bargain the rates down
+is the fee negotiable
+does this include gst
+are there any hidden costs
+= ? expensive | Too expensive
+this is way over what i want to pay
+we can't afford this
+that's a lot of money for youtube videos
+can we do this with less
+i need to bring the cost down
+finance will never clear this
+show me a leaner version
+is there a more affordable way
+this will blow our budget
+can you find savings
+= ? rate | What is the cost per view?
+how much are we paying per view
+what's the cpm here
+is the price per view good
+what is the return for each rupee
+cost efficiency of this plan
+how many views do we get for each rupee
+= ? unspent | Why is money left over?
+what happens to the remaining amount
+why haven't you used the full budget
+there is still some cash not allocated
+what about the leftover ten thousand
+why keep some of it aside
+= ? followed | Compare with the most followed
+wouldn't famous creators be better
+why not just hire a celebrity
+what if we only took the biggest stars
+these people are unknown, why not someone popular
+are followers not important
+would big influencers give more views
+why pick small channels over large ones
+shouldn't we go for whoever has the most subscribers
+we need well known faces
+= ? famous | Why not this creator?
+why was that person left out
+you skipped someone popular
+who did you reject and why
+why isn't the famous one in the list
+who just missed the cut
+which creators did you say no to
+= ? next | Who else is there?
+show me other choices
+do you have a backup list
+who would replace them if someone says no
+give me a few more names to consider
+what if a creator refuses
+any substitutes
+who is on the bench
+suggest different creators
+i want to see more people
+can you recommend someone new
+= ? sales | How many sales will we get?
+will this actually sell the product
+what is the roi
+how many people will buy
+how does this turn into revenue
+what's the conversion
+will it bring customers to our website
+what business results can i expect
+views don't pay the bills
+how many downloads will it bring
+does this help our brand
+= ? content | What should they post?
+what will the videos be about
+what should the creators say about us
+can you write a brief for them
+do they need a script
+what message should we push
+how long should the video be
+should it be a reel or a full video
+can we approve the video before it goes up
+what kind of content works
+= ? when | How long will this take?
+when will the videos go live
+when do we see results
+how soon can we start
+what's the schedule
+how many days for the views to come
+can this be done before summer
+when should we launch
+give me a timeline
+= ? assumptions | What did you assume?
+what are you taking for granted
+did you understand our product
+who are you targeting
+is this for the right audience
+what do you know about our brand
+do these viewers match college students
+are their viewers actually our customers
+which audience does this reach
+what limits did you put on the plan
+= ? unknown | What age and gender are their viewers?
+how old are their followers
+are their viewers mostly girls
+which cities do the viewers live in
+what is the audience demographic
+do teenagers watch them
+is the audience male or female
+how many viewers are from metros
+= ? names | Who are they really?
+tell me the actual channel names
+can i see their profiles
+give me their youtube links
+how do i contact them
+i can't approve people i don't know
+what is this creator called
+share their handles
+have you spoken to these creators
+who reaches out to the creators
+= ? summary | Summarise this for my boss
+give me the short version
+too long, just tell me the key points
+what do i tell my ceo
+put it in two sentences
+quick recap please
+i have a meeting, what's the headline
+bottom line
+write a note i can forward
+= ? trend | Is that topic growing?
+which topics are hot right now
+is skincare still popular
+what is trending this month
+is this category dying
+are vlogs on the way up
+what are people watching these days
+is interest falling
+= ? flop | What if the first one flops?
+what if a video gets no views
+what happens if someone doesn't perform
+do we get money back if it fails
+what is plan b if this doesn't work
+suppose the top creator disappoints
+how do we recover if a post does badly
+= ! equal | Give everyone equal money
+why does one get so much more than the others
+the split looks unfair
+pay them all the same
+balance the payments
+why is this one paid so little
+= ! safer | Play it safer
+i can't take a chance on this
+i don't want any surprises
+only pick people who are consistent
+reliable creators only please
+steady results matter more than big hits
+too much of a gamble for me
+i need predictable numbers
+avoid anyone inconsistent
+less volatile please
+= ! bolder | Take bigger bets
+be more aggressive
+go bigger on the best ones
+put more behind the winners
+concentrate on the top few
+i want something that can go viral
+take a chance
+this feels too timid
+= ! spread | Spread the money over more creators
+use more people
+don't depend on so few creators
+add a few more channels
+diversify this
+too much riding on one person
+i'd like a longer list
+= ! fewer | Fewer creators
+this is too many people to manage
+shorten the list
+can't handle ten contracts
+keep just the best ones
+trim the list
+less people more focus
+= ! smaller | Smaller creators only
+try micro influencers
+give new creators a chance
+niche channels would be better
+i prefer upcoming youtubers
+= ! bigger | Only big names
+i want recognisable creators
+only established channels
+no small timers
+everyone should be famous
+= ! spendall | Spend it all
+use the entire budget
+don't leave money on the table
+put the rest to work too
+allocate the remaining money
+= ? approve | Say approve when you are ready
+how do i confirm this
+what happens after i approve
+what's the next step
+what do i do now
+how do we proceed from here
+= ? undo | Undo the last change
+that made it worse
+i preferred the earlier one
+bring back the old plan
+take that change back
+no that's not what i meant
+= ? total | How many views do you expect?
+what's the expected reach
+how many people will see this
+average views per post
+what total should i tell people
+how big will this campaign be
+how many views is realistic
+what are we going to get out of this in views
+= ? split | How is the budget split?
+how much does each post cost
+what does every creator get
+show me the payment breakdown
+who is paid what
+how much is this going to cost in total
+list the amounts
+what's the payment structure
+is the money divided fairly
+= ? engagement | What is their engagement rate?
+how do they compare on likes and comments
+do their viewers interact with them
+which one has the most active audience
+how good is the engagement
+do people watch to the end
+= ? track | How do we track the results?
+how will we measure success
+what should we monitor after the posts
+how do i know if it worked
+is there a way to check performance later
+what are the kpis
+can i see how each post is doing
+= ? deal | Can we pay them by results?
+can we tie the payment to performance
+if they don't deliver, do we still pay
+should we sign a contract
+could we give a bonus for good results
+pay half now and half later
+what if they break our brand guidelines
+can the fee change if views drop
+= ? indian | Are the creators Indian?
+do they live in india
+are they local
+is this for viewers in india
+which country are they from
+= ? audience | Do our target customers watch them?
+are they popular with young people
+do our customers follow these channels
+is their audience right for us
+will the right people see this
+do their viewers match our buyers
+are the topics relevant to us
+do these creators fit our brand
+have they promoted similar products
+= ? other | none
+what's the weather today
+tell me a joke
+who won the match
+can you book me a flight
+are you a robot
+hello
+hi there
+write a poem
+what is your name
+asdf
+translate this to french
+how are you
+open my email
+ok
+hmm
+test

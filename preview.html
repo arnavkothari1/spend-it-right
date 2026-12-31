@@ -45,7 +45,7 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .done{background:color-mix(in srgb,var(--main) 12%,transparent);padding:1rem 1.2rem;border-radius:8px;margin-top:2rem}
 #reply-form{position:sticky;bottom:0;background:var(--ground);border-top:1px solid var(--line);padding:10px max(20px,calc(50vw - 390px)) 14px}
 #reply-form .row{display:flex;gap:.6rem}#talk{max-height:24vh;overflow:auto}#talk p{margin:.2rem 0 .7rem}#talk .me{color:var(--soft)}
-#chips{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px 9px}#chips button{background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:.92rem;padding:.35rem .75rem;border-radius:18px}
+#chips{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px 9px}#hints{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}#chips button,#hints button{background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:.92rem;padding:.35rem .75rem;border-radius:18px}
 footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);font-size:.86rem}
 @media(max-width:560px){#talk{max-height:13vh}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -66,6 +66,7 @@ footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);fo
       <button type="button" class="link" data-goal="Budget earbuds for gamers, ₹5 lakh, keep it safe.">earbuds for gamers</button>
       <button type="button" class="link" data-goal="A healthy snack for busy parents. We can spend ₹8 lakh.">snacks for parents</button></p>
     <p id="ask" role="status" hidden></p>
+    <div id="hints"></div>
   </section>
   <article id="memo" hidden></article>
 </main>
@@ -321,7 +322,7 @@ function whyNot(data, plan, id) {
   return { text, offer: id, alt };
 }
 
-return { STEP, NAMES, CHECKS, average, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, versus, why, doubts, mostFollowed, whyNot };
+return { STEP, NAMES, CHECKS, average, INDIAN, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, versus, why, doubts, mostFollowed, whyNot };
 })();
 const reader = (() => {
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
@@ -372,7 +373,7 @@ const REGIONS = [[/south ind/, ["tamil", "telugu", "malayalam", "kannada"]], [/t
 const CANNOT = [[/marathi|maharashtra|mumbai|pune\b/, "Marathi creators"], [/\bodia|odisha/, "Odia creators"], [/assam/, "Assamese creators"], [/bhojpuri|bihar/, "Bhojpuri creators"],
   [/tier.?(2|3|two|three)|small towns?|rural|villages?|farmers?/, "small-town or rural viewers"], [/\b(men|women|boys|girls|male|female)\b/, "viewers by gender"],
   [/\b(aged?|above|over|under) \d\d\b|senior citizen|elderly/, "viewers by age"], [/instagram|reels?\b|insta\b/, "Instagram accounts, only YouTube"]];
-const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|revenue)\b/;
+const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers|subscribers|subs|likes|people|impressions|downloads|users|customers|orders)";
@@ -430,6 +431,13 @@ function question(b) {
 // Read a push-back. Returns { brief, note } for a change, { ask } for a question, or { unclear }.
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
 function readReply(text, brief, order = []) {
+  const r = understood(text, brief, order);
+  // A question never changes the plan by itself: show what would happen, and let the manager choose.
+  if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
+    return { ask: "whatif", brief: r.brief, note: r.note };
+  return r;
+}
+function understood(text, brief, order) {
   const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
   const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
   for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
@@ -445,20 +453,29 @@ function readReply(text, brief, order = []) {
   if (goal && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
-  if (/trend|cooling|growing|popular|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
-  if (what) { const r = readReply(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
+  if (/trend|cooling|growing|popular(?! (among|with))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
+  if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
   if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0] };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
-  if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share)/.test(t)) return { ask: "equal" };
-  if (/^(why|how come)\b/.test(t) && topicsIn(t).length) return { ask: "topic", topic: topicsIn(t)[0] };
+  if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
+  if (!ids.length) {
+    if (/how many views (do|will|can|should|are|would|is)|(total|expected|average|overall) (views?|reach|view count)|^how many views/.test(t)) return { ask: "total" };
+    if (/(budget|money|payment) (split|breakdown|divided)|breakdown|(cost|price|fee|payment) (of|for) (each|every)|each (post|creator|one|video) (cost|charge|get)|how much (does|will|would) (this|it|everything)( all)? cost/.test(t)) return { ask: "split" };
+    if (/engagement|likes and comments|comment rate|watch time|retention/.test(t)) return { ask: "engagement" };
+    if (/\b(track|tracking|measure|measuring|monitor|kpis?)\b/.test(t)) return { ask: "track" };
+    if (/\b(pay|payment|fee|bonus)\b.*(perform|results|deliver|milestone|if views)|refund|money back|contract|negotiat|bargain/.test(t)) return { ask: "deal" };
+    if (/^(are|is) .*\b(indian|from india|in india)\b/.test(t)) return { ask: "indian" };
+    if (/popular (among|with)|(students?|customers|buyers) (watch|follow)|(followers|viewers|audience)\b.*\b(students?|target)|target (audience|demographic)/.test(t) && !/^(only|just|more|focus|make|change|use)\b/.test(t)) return { ask: "audience" };
+  }
+  if (/^(why|how come)\b/.test(t) && topicsIn(t.replace(/\bmoney\b/, "")).length) return { ask: "topic", topic: topicsIn(t.replace(/\bmoney\b/, ""))[0] };
   if (/range|so wide|uncertain|spread out/.test(t) && /^(why|what)/.test(t)) return { ask: "range" };
   if (/per rupee|cost per|per view|cpv|cpm/.test(t)) return { ask: "rate" };
   if (/how long|by when|what date|timeline/.test(t)) return { ask: "when" };
   if (/^is\b.*\benough/.test(t)) return { ask: "sure" };
-  if (/how (did|do) you (choose|pick|decide|work|get|come)|what is this based on|where does this come from|your (method|logic|reasoning)/.test(t)) return { ask: "how" };
+  if (/^(why|what).*\b(chosen|choosing|selected|selecting|picked)\b/.test(t) || /how (did|do) you (choose|pick|decide|work|get|come)|what is this based on|where does this come from|your (method|logic|reasoning)/.test(t)) return { ask: "how" };
   if (/summar|for my (boss|manager|cmo|ceo|team|client)|one line|in short|tl;?dr/.test(t)) return { ask: "summary" };
   if (/who else|anyone else|other (creators|options|names)|next (best|in line)|alternatives?|backups?/.test(t) && !ids.length) return { ask: "next" };
   if (/(second|another|different|other) (option|plan|version)|plan b\b/.test(t)) { b.care = b.care === "safe" ? "balanced" : "safe"; return { ask: "whatif", brief: b, note: [b.care === "safe" ? "favoured steadier creators" : "went back to the best expected views"] }; }
@@ -475,7 +492,7 @@ function readReply(text, brief, order = []) {
   if (/^(ok(ay)?|thanks?( you)?|great|nice|cool|fine|got it)[.! ]*$/.test(t)) return { ask: "thanks" };
   if (/too expensive|too much money|costs? too much|cheaper/.test(t) && !money(text)) return { ask: "expensive" };
   if (/^why (these|them|this plan)|worth it|should i (do|approve|go)|good (plan|deal)|not convinced|convince me|don't believe|why should i/.test(t)) return { ask: "case" };
-  if (/(women|woman|female|male|men|girls?|boys?) (creators?|influencers?)|how old|age group|^(only|just|more|no|fewer) (women|men|girls|boys|females?|males?)\b/.test(t)) return { ask: "unknown" };
+  if (/(women|woman|female|male|men|girls?|boys?) (creators?|influencers?)|how old|age (group|and)|gender|demographic|^(only|just|more|no|fewer) (women|men|girls|boys|females?|males?)\b/.test(t)) return { ask: "unknown" };
   if (/^(start (again|over|afresh)|restart|new (goal|plan|campaign))/.test(t)) return { ask: "restart" };
   if (/\b(fake|bots?|fraud|genuine|suspicious)\b/.test(t) && !ids.length) return { ask: "fake" };
   if (/^(will|would|does|is) (this|it) (work|enough)|is this enough/.test(t)) return { ask: "sure" };
@@ -554,8 +571,64 @@ function readReply(text, brief, order = []) {
 
 return { TOPIC_WORDS, money, readGoal, question, readReply };
 })();
+const understand = (() => {
+// A second reader for sentences the rules cannot place. A small open language model turns the
+// sentence into numbers, and two classifiers we trained pick the likeliest meanings. It runs in
+// the browser, so nothing the manager types leaves the page. It only suggests: it never sets a figure.
+const HOME = new URL("model/", import.meta.url).href;
+let ready = null;
+
+// The model's own way of cutting text into word pieces (BERT, lower case).
+function pieces(text, vocab) {
+  const words = text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").match(/[\p{P}!-\/:-@[-`{-~]|[^\s\p{P}!-\/:-@[-`{-~]+/gu) || [], ids = [101];
+  for (const w of words) {
+    const got = [];
+    for (let i = 0; i < w.length;) {
+      let j = w.length;
+      while (j > i && !vocab.has((i ? "##" : "") + w.slice(i, j))) j--;
+      if (j === i) { got.length = 0; got.push(100); break; }
+      got.push(vocab.get((i ? "##" : "") + w.slice(i, j))); i = j;
+    }
+    ids.push(...got);
+  }
+  return [...ids.slice(0, 63), 102];
+}
+
+function likeliest(head, v) {
+  const s = head.w.map((w, k) => w.reduce((t, x, i) => t + x * v[i], head.b[k])), top = Math.max(...s);
+  const e = s.map(x => Math.exp(x - top)), sum = e.reduce((a, b) => a + b);
+  return head.names.map((name, k) => ({ name, p: e[k] / sum })).sort((a, b) => b.p - a.p);
+}
+
+function wake() {
+  return ready ||= (async () => {
+    const [ort, words, heads] = await Promise.all([import(HOME + "ort.wasm.min.mjs"),
+      fetch(HOME + "vocab.txt").then(r => r.text()), fetch(HOME + "heads.json").then(r => r.json())]);
+    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = HOME;
+    const net = await ort.InferenceSession.create(HOME + "sentences.onnx", { executionProviders: ["wasm"] });
+    const vocab = new Map(words.split("\n").map((w, i) => [w.trimEnd(), i]));
+    return { heads, async vector(text) {
+      const ids = BigInt64Array.from(pieces(text, vocab), BigInt), n = [1, ids.length];
+      const t = x => new ort.Tensor("int64", x, n);
+      const out = await net.run({ input_ids: t(ids), attention_mask: t(ids.map(() => 1n)), token_type_ids: t(ids.map(() => 0n)) });
+      const v = Array.from(Object.values(out)[0].data.slice(0, 384)), size = Math.hypot(...v);
+      return v.map(x => x / size);
+    } };
+  })().catch(e => { ready = null; throw e; });
+}
+
+// Give up after a while, so a slow connection never blocks the manager.
+async function meaning(kind, text, wait = 25000) {
+  const late = new Promise((_, no) => setTimeout(() => no(new Error("slow")), wait));
+  try { const m = await Promise.race([wake(), late]); return { list: likeliest(m.heads[kind], await m.vector(text)), acts: m.heads.replies.acts }; }
+  catch { return null; }
+}
+
+return { pieces, likeliest, wake, meaning };
+})();
 const app = (() => {
-const { makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } = engine;
+const { INDIAN, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } = engine;
+const { meaning, wake } = understand;
 const { readGoal, readReply, question, money } = reader;
 
 const $ = s => document.querySelector(s);
@@ -632,12 +705,16 @@ function gaveUp(p) {
   return out;
 }
 
+const biggest = () => [...plan.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
+// The creators' own figures add up to less than the total, which a reader would otherwise take for a mistake.
+const hits = p => `If every post landed on its own middle figure, they would add up to only about ${count(p.chosen.reduce((s, a) => s + a.views * a.posts, 0))}. The rest is the chance that one or two go very big.`;
 function wrong(p) {
   const top = [...p.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
   const t = data.test;
   return [
     `Creator ${top.c.id} is expected to bring the most views. If their first post is below ${count(10 ** top.lo)} after three months, my forecast for them was wrong. Hold their second post, if any, until the first has had two weeks.`,
     `If the whole plan is under ${count(p.total.lo)} views three months after each post, treat my forecast as wrong. Bad luck alone should do that only about one time in ten.`,
+    `The total depends on big hits. ${hits(p)}`,
     `If real quotes differ from my simulated prices, the choice of creators can change. Get quotes before you commit.`,
     `I tested on later posts from ${t.creators.toLocaleString("en-IN")} creators. My error was ${Math.round(t.error_cut * 100)}% smaller than assuming each creator repeats their average, and ${Math.round(t.inside_80 * 100)}% of posts landed inside the range I gave. I predict views, not sales.`,
   ];
@@ -721,9 +798,9 @@ function accept() { const id = offer; offer = null; change({ ...plan.brief, must
 function undo() { plan = history.pop(); approved = false; offer = null; draw("Back to the previous version."); say("Back to the previous version."); }
 function approve() { if (!plan.chosen.length) return say("There is nothing to approve yet."); approved = true; draw(); say("Approved. Nothing has been sent or paid."); $(".done").scrollIntoView({ block: "center" }); }
 
-function reply(text) {
+function reply(text, quiet) {
   if (!text.trim()) return;
-  say(text, true);
+  if (!quiet) say(text, true);
   if (offer) {
     if (/^(yes|ok|sure|add|do it)/i.test(text.trim())) return accept();
     if (/^no\b/i.test(text.trim())) { offer = null; say("Kept as it was."); return chips(); }
@@ -799,6 +876,16 @@ function reply(text) {
     if (!more.length) return say("Nobody else fits these limits.");
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
+  if (r.ask === "total") return say(`About ${count(plan.total.mid)} in total, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits(plan)}`);
+  if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
+  if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
+  if (r.ask === "track") return say(`Compare each post's views with the range on this page. If Creator ${biggest().c.id}'s first post stays under ${count(10 ** biggest().lo)} after three months, my forecast for them was wrong. For sales, give each creator their own link or code.`);
+  if (r.ask === "deal") return say("I don't negotiate or write contracts. You could use this plan to bargain: pay for one post first, and tie the next payment to the low end of that creator's range. If the prices don't work, tell me whom to drop.");
+  if (r.ask === "indian") {
+    const n = plan.chosen.filter(a => INDIAN.has(a.c.lang)).length;
+    return say(`${n} of the ${plan.chosen.length} write titles in a way that suggests an Indian audience. That is a guess: my data has no country for a creator or their viewers.`);
+  }
+  if (r.ask === "audience") return say(`I can't see who watches them. I looked for topics those buyers are likely to watch: ${[...new Set(plan.chosen.map(a => NAMES[a.topic] || a.topic))].join(", ")}. Ask each creator for their own audience report before paying.`);
   if (r.ask === "equal") return say("I would not split it equally. Their prices and likely views differ too much, so an equal split buys fewer views. Name anyone you think is overpaid and I'll price the plan without them.");
   if (r.ask === "trend") {
     const keep = Math.round(data.trend_kept * 100), word = k => data.trends[k]?.[0] || "not measured";
@@ -846,7 +933,24 @@ function reply(text) {
     return say(`Buying the most-followed creators who suit this goal would get ${plural(m.picks.length, "creator")} for ${rupees(m.spent)} and about ${count(m.total.mid)} views. This plan expects ${count(plan.total.mid)} for ${rupees(plan.spent)}.`);
   }
   if (r.ask === "sure") return say(wrong(plan).slice(-1)[0] + ` For this plan, that means ${count(plan.total.lo)} to ${count(plan.total.hi)} views.`);
-  say('I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"');
+  return guess(text);
+}
+
+const HELP = 'I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"';
+// The rules found nothing, so ask the trained reader. It answers a clear question, and offers choices for the rest.
+async function guess(text) {
+  const slow = setTimeout(() => say("One moment, I'm reading that more closely."), 700);
+  const m = await meaning("replies", text);
+  clearTimeout(slow);
+  if (!m) return say(HELP);
+  const [first] = m.list, [kind, act] = m.acts[first.name];
+  if (first.name === "other") return say(HELP);
+  if (first.name === "approve" && first.p >= 0.35) return say("Say \"approve\" when you are happy with the plan. Then get real quotes and check any flagged creators. I don't contact or pay anyone.");
+  if (kind === "?" && first.p >= 0.35) { say(`I took that as "${act}"`); return reply(act, true); }
+  const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
+  say("I'm not sure what you meant. Is it one of these?");
+  $("#chips").replaceChildren(...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
+    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } }));
 }
 
 async function begin(text) {
@@ -857,10 +961,15 @@ async function begin(text) {
     if (pending.need === "budget" && !b.budget) { const n = money("₹" + text.replace(/[₹,\s]/g, "")); if (n) b.budget = n; }
     if (pending.need === "budget" && money(text)) b.budget = money(text);
   } else b = readGoal(text);
-  const q = question(b), ask = $("#ask");
+  const q = question(b), ask = $("#ask"), hints = $("#hints");
+  hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
+    if (q.need === "goal") {
+      const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
+      if (m && pending?.goal === b.goal) hints.replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
+    }
     return;
   }
   plan = makePlan(data, b);
@@ -871,6 +980,8 @@ $("#goal-form").addEventListener("submit", e => { e.preventDefault(); if ($("#go
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
+// On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
+if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500));
 
 return {  };
 })();

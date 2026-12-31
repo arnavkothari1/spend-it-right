@@ -46,7 +46,7 @@ const REGIONS = [[/south ind/, ["tamil", "telugu", "malayalam", "kannada"]], [/t
 const CANNOT = [[/marathi|maharashtra|mumbai|pune\b/, "Marathi creators"], [/\bodia|odisha/, "Odia creators"], [/assam/, "Assamese creators"], [/bhojpuri|bihar/, "Bhojpuri creators"],
   [/tier.?(2|3|two|three)|small towns?|rural|villages?|farmers?/, "small-town or rural viewers"], [/\b(men|women|boys|girls|male|female)\b/, "viewers by gender"],
   [/\b(aged?|above|over|under) \d\d\b|senior citizen|elderly/, "viewers by age"], [/instagram|reels?\b|insta\b/, "Instagram accounts, only YouTube"]];
-const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|revenue)\b/;
+const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers|subscribers|subs|likes|people|impressions|downloads|users|customers|orders)";
@@ -104,6 +104,13 @@ export function question(b) {
 // Read a push-back. Returns { brief, note } for a change, { ask } for a question, or { unclear }.
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
 export function readReply(text, brief, order = []) {
+  const r = understood(text, brief, order);
+  // A question never changes the plan by itself: show what would happen, and let the manager choose.
+  if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
+    return { ask: "whatif", brief: r.brief, note: r.note };
+  return r;
+}
+function understood(text, brief, order) {
   const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
   const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
   for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
@@ -119,20 +126,29 @@ export function readReply(text, brief, order = []) {
   if (goal && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
-  if (/trend|cooling|growing|popular|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
-  if (what) { const r = readReply(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
+  if (/trend|cooling|growing|popular(?! (among|with))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
+  if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
   if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0] };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
-  if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share)/.test(t)) return { ask: "equal" };
-  if (/^(why|how come)\b/.test(t) && topicsIn(t).length) return { ask: "topic", topic: topicsIn(t)[0] };
+  if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
+  if (!ids.length) {
+    if (/how many views (do|will|can|should|are|would|is)|(total|expected|average|overall) (views?|reach|view count)|^how many views/.test(t)) return { ask: "total" };
+    if (/(budget|money|payment) (split|breakdown|divided)|breakdown|(cost|price|fee|payment) (of|for) (each|every)|each (post|creator|one|video) (cost|charge|get)|how much (does|will|would) (this|it|everything)( all)? cost/.test(t)) return { ask: "split" };
+    if (/engagement|likes and comments|comment rate|watch time|retention/.test(t)) return { ask: "engagement" };
+    if (/\b(track|tracking|measure|measuring|monitor|kpis?)\b/.test(t)) return { ask: "track" };
+    if (/\b(pay|payment|fee|bonus)\b.*(perform|results|deliver|milestone|if views)|refund|money back|contract|negotiat|bargain/.test(t)) return { ask: "deal" };
+    if (/^(are|is) .*\b(indian|from india|in india)\b/.test(t)) return { ask: "indian" };
+    if (/popular (among|with)|(students?|customers|buyers) (watch|follow)|(followers|viewers|audience)\b.*\b(students?|target)|target (audience|demographic)/.test(t) && !/^(only|just|more|focus|make|change|use)\b/.test(t)) return { ask: "audience" };
+  }
+  if (/^(why|how come)\b/.test(t) && topicsIn(t.replace(/\bmoney\b/, "")).length) return { ask: "topic", topic: topicsIn(t.replace(/\bmoney\b/, ""))[0] };
   if (/range|so wide|uncertain|spread out/.test(t) && /^(why|what)/.test(t)) return { ask: "range" };
   if (/per rupee|cost per|per view|cpv|cpm/.test(t)) return { ask: "rate" };
   if (/how long|by when|what date|timeline/.test(t)) return { ask: "when" };
   if (/^is\b.*\benough/.test(t)) return { ask: "sure" };
-  if (/how (did|do) you (choose|pick|decide|work|get|come)|what is this based on|where does this come from|your (method|logic|reasoning)/.test(t)) return { ask: "how" };
+  if (/^(why|what).*\b(chosen|choosing|selected|selecting|picked)\b/.test(t) || /how (did|do) you (choose|pick|decide|work|get|come)|what is this based on|where does this come from|your (method|logic|reasoning)/.test(t)) return { ask: "how" };
   if (/summar|for my (boss|manager|cmo|ceo|team|client)|one line|in short|tl;?dr/.test(t)) return { ask: "summary" };
   if (/who else|anyone else|other (creators|options|names)|next (best|in line)|alternatives?|backups?/.test(t) && !ids.length) return { ask: "next" };
   if (/(second|another|different|other) (option|plan|version)|plan b\b/.test(t)) { b.care = b.care === "safe" ? "balanced" : "safe"; return { ask: "whatif", brief: b, note: [b.care === "safe" ? "favoured steadier creators" : "went back to the best expected views"] }; }
@@ -149,7 +165,7 @@ export function readReply(text, brief, order = []) {
   if (/^(ok(ay)?|thanks?( you)?|great|nice|cool|fine|got it)[.! ]*$/.test(t)) return { ask: "thanks" };
   if (/too expensive|too much money|costs? too much|cheaper/.test(t) && !money(text)) return { ask: "expensive" };
   if (/^why (these|them|this plan)|worth it|should i (do|approve|go)|good (plan|deal)|not convinced|convince me|don't believe|why should i/.test(t)) return { ask: "case" };
-  if (/(women|woman|female|male|men|girls?|boys?) (creators?|influencers?)|how old|age group|^(only|just|more|no|fewer) (women|men|girls|boys|females?|males?)\b/.test(t)) return { ask: "unknown" };
+  if (/(women|woman|female|male|men|girls?|boys?) (creators?|influencers?)|how old|age (group|and)|gender|demographic|^(only|just|more|no|fewer) (women|men|girls|boys|females?|males?)\b/.test(t)) return { ask: "unknown" };
   if (/^(start (again|over|afresh)|restart|new (goal|plan|campaign))/.test(t)) return { ask: "restart" };
   if (/\b(fake|bots?|fraud|genuine|suspicious)\b/.test(t) && !ids.length) return { ask: "fake" };
   if (/^(will|would|does|is) (this|it) (work|enough)|is this enough/.test(t)) return { ask: "sure" };

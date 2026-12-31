@@ -1,4 +1,7 @@
-"""Pack the app into one HTML file that opens with a double-click. Writes preview.html."""
+"""Pack the app into one HTML file that opens with a double-click. Writes preview.html.
+
+The one-file copy leaves out the trained reader, which is too large, and relies on the rules.
+"""
 import re
 from pathlib import Path
 
@@ -9,7 +12,7 @@ APP = ROOT / "app"
 def as_function(name):
     """Turn an ES module into a function call that returns its exports."""
     code = (APP / f"{name}.js").read_text(encoding="utf-8")
-    exports = re.findall(r"^export (?:const|function) (\w+)", code, re.M)
+    exports = re.findall(r"^export (?:const|(?:async )?function) (\w+)", code, re.M)
     code = re.sub(r"^export ", "", code, flags=re.M)
     code = re.sub(r'^import (\{.*?\}) from "\./(\w+)\.js";', r"const \1 = \2;", code, flags=re.M)
     return f"const {name} = (() => {{\n{code}\nreturn {{ {', '.join(exports)} }};\n}})();"
@@ -19,7 +22,7 @@ def main():
     page = (APP / "index.html").read_text(encoding="utf-8")
     css = (APP / "style.css").read_text(encoding="utf-8")
     data = (APP / "creators.json").read_text(encoding="utf-8").replace("<", "\\u003c")
-    code = "\n".join(as_function(n) for n in ("engine", "reader", "app"))
+    code = "\n".join(as_function(n) for n in ("engine", "reader", "understand", "app"))
     fetch = 'fetch("creators.json").then(r => r.json())'
     assert fetch in code
     code = code.replace(fetch, 'Promise.resolve(JSON.parse(document.getElementById("creators").textContent))')
