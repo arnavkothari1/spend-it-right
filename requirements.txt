@@ -9,3 +9,6 @@ transformers==5.27.1
 # only for pipeline/replies/train.py
 onnxruntime==1.29.0
 tokenizers==0.23.3
+# only for report/film.py
+kokoro-onnx==0.7.0
+soundfile==0.14.0

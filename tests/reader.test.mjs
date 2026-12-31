@@ -92,3 +92,12 @@ test("reserves, rates and other platforms are understood", () => {
   assert.equal(say("Check the total payment, Rs 9,90,000 seems low for 10 creators.").ask, "whatif");
   assert.equal(question(readGoal("a campaign for our app, 2.5 lakh"))?.need, "goal");
 });
+
+test("changing the number of creators or swapping one is understood", () => {
+  assert.equal(say("Cut costs by using 8 creators instead of 10.").brief.maxCreators, 8);
+  assert.equal(say("Reduce the number of creators to focus on quality.").brief.maxCreators, 5);
+  assert.deepEqual(say("Change Creator 0567 to a skincare influencer.").brief.without, ["0567"]);
+  assert.equal(say("Use different platforms for wider distribution.").ask, "platform");
+  assert.equal(say("Adjust the payment to match the expected views.").ask, "prices");
+  assert.equal(readGoal("our AI-powered personal finance app, 5 lakh").topics.money > 0, true);
+});

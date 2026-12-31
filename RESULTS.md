@@ -1,8 +1,34 @@
-# Results so far
+# Results
 
-25 December 2026. Error is the mean absolute error in log10 views; lower is better.
-These are development results: the model was changed after August scores had been seen, so this
-is not an untouched final test.
+31 December 2026. Error is the mean absolute error in log10 views; lower is better.
+
+## The final test
+`pipeline/final_test.py` was committed (c6050ac) before any of these results existed, and run once.
+The model is unchanged from the development version below.
+
+| Test | Creators | Our error | Own recent average | Reduction | Inside the 80% range |
+|---|---|---|---|---|---|
+| Creators never met before, first August post | 4,279 | 0.344 | 0.373 | 8% | 81% |
+| Known creators, first September post | 8,209 | 0.371 | 0.403 | 8% | 78% |
+| of which, titles suggest an Indian audience | 3,599 | 0.406 | 0.436 | 7% | 78% |
+
+- **The gain is confirmed on both:** 95% intervals 0.025 to 0.033 and 0.028 to 0.035.
+- The new creators are mostly not Indian, because every channel with Indian titles was already in use.
+- September posts were counted typically 64 days after they went live, August ones 95.
+
+Views bought on the new creators, as our plan divided by the other plan (400 trials, 95% intervals):
+
+| Simulated price follows | Against most-followed | Against own average | Against own average, allowing for big hits |
+|---|---|---|---|
+| Followers | 2.84 (2.06 to 3.47) | 1.04 (0.96 to 1.10) | 1.03 (0.96 to 1.07) |
+| Recent views | 1.21 (0.95 to 1.40) | 1.28 (1.01 to 1.54) | 1.03 (0.87 to 1.13) |
+| Both (used in the app) | 1.43 (1.09 to 1.73) | 1.15 (0.97 to 1.33) | 0.99 (0.91 to 1.14) |
+
+- **The lead over most-followed creators is not confirmed when prices follow recent views.** It was, narrowly, in development.
+- As in development, the plans only tie with own-average plans that allow for big hits.
+
+# Development results
+The model was changed after these August scores had been seen.
 
 ## Checks 1 and 3: forecasts on later posts
 Trained on 56,280 posts from January to July 2019. Tested on each creator's first August post.
@@ -69,20 +95,21 @@ On 836 creators from late 2024, using only the features both datasets share, the
 - All prices are simulated.
 
 ## Understanding the manager
-We asked Qwen3-4B to play ten kinds of manager and write replies to a plan. We scored each set once,
-by our own reading, then fixed what went wrong. So the second set tests the fixes from the first.
+We asked Qwen3-4B to play twenty kinds of manager and write replies to a plan, in four sets of 60. We scored
+each set once, by our own reading, then fixed what went wrong. So each set tests the fixes from the one before.
 
-| Outcome | First 60 | Next 60 |
-|---|---|---|
-| Answered properly | 23 | 27 |
-| Right meaning offered as a button | 6 | 5 |
-| Not followed | 10 | 11 |
-| Misread | 21 | 17 |
+| Outcome | Set 1 | Set 2 | Set 3 | Set 4 |
+|---|---|---|---|---|
+| Answered properly | 23 | 27 | 33 | 34 |
+| Right meaning offered as a button | 6 | 5 | 13 | 11 |
+| Not followed | 10 | 11 | 7 | 6 |
+| Misread | 21 | 17 | 7 | 9 |
 
-About one reply in four was still misread. We have since fixed most of those too, but have not scored a new set,
-so expect more misreadings. That is why the page says what it changed, a question never changes the plan,
-a budget change of more than threefold is confirmed first, and every change can be undone.
-All 120 replies and scores are in `pipeline/replies/unseen.json`. `tests/` holds the cases that must keep working.
+- **About one reply in seven is still misread.** In set 4, none of the misreadings changed the plan.
+- The page says what it changed, a question never changes the plan, a budget change of more than threefold
+  is confirmed first, and every change can be undone.
+- The replies come from one language model, so real managers may word things differently.
+- All 240 replies and scores are in `pipeline/replies/unseen.json`. `tests/` holds the cases that must keep working.
 
-The same model wrote 53 goals with unusual or everyday products. The planner matched 24 to a fitting topic,
-misplaced 4 and asked one question about the other 25. We then added the missing products.
+With each set, the model also wrote goals. Of 28 for new Indian startups in the last set, the planner matched 18
+to a fitting topic, misplaced 1 and asked one question about the other 9.

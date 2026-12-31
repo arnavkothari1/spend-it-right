@@ -12,8 +12,8 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 R = lambda n: json.loads((HERE.parent / f"results/{n}.json").read_text())
-ev, plan, lm, old, audit, trend = (R(n) for n in ("evaluation", "plan_test", "llm_guess", "check_2024", "audit", "trends"))
-A = ev["all"]
+ev, final, plan, lm, old, audit, trend = (R(n) for n in ("evaluation", "final_test", "final_plan_test", "llm_guess", "check_2024", "audit", "trends"))
+A, M = final["new_creators"]["all"], final["new_month"]["all"]
 pct = lambda x: f"{100 * x:.0f}%"
 
 
@@ -49,8 +49,7 @@ def plans_chart():
     return f'<svg viewBox="0 0 700 314" role="img" aria-label="Views bought by our plans divided by views bought by other plans">{s}</svg>'
 
 
-def group(k, name):
-    e = ev[k]
+def group(e, name):
     return (f'<tr><td>{name}<td>{e["creators"]:,}<td>{e["model_mae"]:.3f}<td>{e["own_average_mae"]:.3f}'
             f'<td>{pct(e["error_cut"])}<td>{pct(e["inside_80"])}</tr>')
 
@@ -62,13 +61,13 @@ h1{{font:400 25pt/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0 0 4pt}
 p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}
 table{{border-collapse:collapse;width:100%;margin:7pt 0;font-size:9.4pt;break-inside:avoid}}th,td{{text-align:left;padding:3.5pt 6pt 3.5pt 0;border-bottom:1px solid #cfd9dd;vertical-align:top}}th{{font-weight:600}}
 figure{{margin:8pt 0;break-inside:avoid}}figcaption{{font-size:9.2pt;color:#51646c;margin-top:3pt}}svg{{width:100%;display:block}}svg text{{font:12px Inter;fill:#13242b}}svg text{{paint-order:stroke;stroke:#fff;stroke-width:4px}}svg .s{{fill:#51646c}}svg .b{{font-weight:600}}
-img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
+img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
 <h1>Spend It Right</h1><p class="lead">A planner that turns a brand's goal and budget into a creator plan a manager can question, change and approve.</p>
 
 <h2>What we found</h2><ul>
-<li><b>The trained model forecasts better than the obvious guess.</b> On later posts from {A["creators"]:,} creators, its error is {pct(A["error_cut"])} lower than assuming each creator repeats their recent average.</li>
-<li><b>Its ranges can be believed.</b> {pct(A["inside_80"])} of results landed inside the 80% range.</li>
-<li><b>Its plans beat buying fame.</b> At the same budget and simulated prices, they brought {plan["views"]["most_followed"]["times_views"]:.2f} to {plan["followers"]["most_followed"]["times_views"]:.2f} times the views of the most-followed creators.</li>
+<li><b>The trained model forecasts better than the obvious guess.</b> We froze the model, wrote the test down, then ran it once. On {A["creators"]:,} creators it had never met, its error was {pct(A["error_cut"])} lower than assuming each creator repeats their recent average. On a later month it was also {pct(M["error_cut"])} lower.</li>
+<li><b>Its ranges can be believed.</b> {pct(A["inside_80"])} of results landed inside the 80% range, and {pct(M["inside_80"])} in the later month.</li>
+<li><b>Its plans usually beat buying fame.</b> At the same budget and simulated prices, they brought {plan["views"]["most_followed"]["times_views"]:.2f} to {plan["followers"]["most_followed"]["times_views"]:.2f} times the views of the most-followed creators. The lead is clear under two of three price assumptions.</li>
 <li><b>Two results went against us.</b> The forecasting gain was not confirmed on a second, smaller dataset. And a simpler plan, built on own averages with an allowance for big hits, spends about as well as ours.</li></ul>
 
 <h2>What the manager sees</h2>
@@ -85,10 +84,10 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 
 <h2>Data</h2>
 <table><tr><th>Dataset<th>Used for<th>Timing</tr>
-<tr><td>YouNiverse (Ribeiro and West, 2021, CC BY 4.0), a subset of 3.4 million YouTube posts from 12,522 channels<td>Training, main tests and the app<td>Followers and channel totals: weekly, dated. <b>Views of single posts: read once, in October and November 2019</b></tr>
+<tr><td>YouNiverse (Ribeiro and West, 2021, CC BY 4.0), a subset of 3.4 million YouTube posts from 12,522 channels<td>Training, development and the app. The final test adds {A["creators"]:,} creators from files not opened before<td>Followers and channel totals: weekly, dated. <b>Views of single posts: read once, in October and November 2019</b></tr>
 <tr><td>YouTube Videos With View Count Time Series (Gustav Sloth, CC BY 4.0), late 2024<td>A second check only<td>Views read repeatedly after each post</tr></table>
 <p>We kept whole files spread evenly across YouNiverse, plus every channel whose titles suggest an Indian audience. The planner treats 1 August 2019 as today.</p>
-<div class="box"><b>Recorded later than it should be:</b> a creator's earlier posts carry view counts read after the planning date, so they include some later views. The test posts were counted typically {ev["days_until_counted"]} days after posting. This affects our model and the own-average baseline alike, but it is a real limit. In the second dataset, follower counts have no recorded date.</div>
+<div class="box"><b>Recorded later than it should be:</b> a creator's earlier posts carry view counts read after the planning date, so they include some later views. The August test posts were counted typically {final["new_creators"]["days_until_counted"]} days after posting, and the September ones {final["new_month"]["days_until_counted"]}. This affects our model and the own-average baseline alike, but it is a real limit. In the second dataset, follower counts have no recorded date.</div>
 
 <h2>Model</h2>
 <p>For each creator we take the average of their last 10 posts, in log views, as their "usual". Gradient-boosted trees then predict how far the next post will land from it, using past views, follower growth, channel momentum, posting pace and how their posts on that topic have done. Three models give the middle and the two ends of the range, and the ends are adjusted on July posts held back from training.</p>
@@ -96,25 +95,25 @@ img{{width:72%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <p>A few posts go very big, and a budget buys the total. So the planner values creators by expected views, not typical views.</p>
 
 <h2>Test results</h2>
-<p><b>Later posts.</b> Trained on {ev["train_rows"]:,} posts from January to July 2019, tested on each creator's first August post. Error is the average miss in log10 views, so 0.30 means being out by a factor of two.</p>
+<p><b>Later posts.</b> Trained on {ev["train_rows"]:,} posts from January to July 2019, then frozen. Both tests, and what would count as success, were committed to the repository before we saw any result. Error is the average miss in log10 views, so 0.30 means being out by a factor of two.</p>
 <table><tr><th>Creators<th>Number<th>Our error<th>Own average<th>Reduction<th>Inside 80% range</tr>
-{group("all", "All")}{group("indian_audience", "Titles suggest an Indian audience")}{group("others", "Others")}</table>
-<p>The gain over own average is {A["gain"]:.3f}, with a 95% interval of {A["gain_95"][0]:.3f} to {A["gain_95"][1]:.3f}. The ranges are wide: the top is typically {math.floor(A["typical_range_times"] + 0.5)} times the bottom. Views are hard to predict, and the plan says so.</p>
+{group(A, "<b>Final:</b> never met before, first August post")}{group(M, "<b>Final:</b> known creators, first September post")}{group(final["new_month"]["indian_audience"], "&nbsp;&nbsp;of which, titles suggest an Indian audience")}{group(ev["all"], "Development: known creators, first August post")}</table>
+<p>On new creators the gain is {A["gain"]:.3f}, with a 95% interval of {A["gain_95"][0]:.3f} to {A["gain_95"][1]:.3f}. The ranges are wide: the top is typically {math.floor(A["typical_range_times"] + 0.5)} times the bottom. Views are hard to predict, and the plan says so.</p>
 <figure>{errors_chart()}<figcaption>Forecast error on {lm["creators"]} creators drawn at random (lower is better). The language model, {lm["language_model_name"].split("/")[1]}, was given the creator's history as text. It usually guessed too high. It is a small open model, and a larger one might do better.</figcaption></figure>
-<p><b>Spending.</b> We ran 400 random trials. In each, every method had the same budget, the same creators and the same simulated prices, and we counted the views their picks really got.</p>
+<p><b>Spending.</b> We ran 400 random trials on the new creators. In each, every method had the same budget, the same creators and the same simulated prices, and we counted the views their picks really got.</p>
 <figure>{plans_chart()}<figcaption>Views from our plans divided by views from other plans. Dots are typical results and lines are 95% intervals, on a doubling scale. Right of 1× is better for us.</figcaption></figure>
-<p>Our plans beat the most-followed creators under all three price assumptions. Against own averages, they won when prices depended at least partly on views. But most of that win comes from allowing for big hits: once the own-average plan does the same, the two tie. So <b>the model has been shown to improve forecasts, but not spending beyond that simpler plan.</b> A plan's total landed inside its 80% range in {pct(min(inside))} to {pct(max(inside))} of trials.</p>
+<p>Our plans clearly beat the most-followed creators when prices depend on followers, alone or in part. When prices follow recent views, the lead is too small to be sure of. Against own averages, the lead is clear only when prices follow views, and it comes from allowing for big hits: once the own-average plan does the same, the two tie. So <b>the model has been shown to improve forecasts, but not spending beyond that simpler plan.</b> A plan's total landed inside its 80% range in {pct(min(inside))} to {pct(max(inside))} of trials.</p>
 <p><b>A second dataset.</b> On {old["creators"]} creators from 2024, with only the features both datasets share, the error was {old["model_mae"]:.3f} against {old["own_average_mae"]:.3f} for own average. That gain is too small to tell from chance. {pct(old["inside_80"])} of results landed inside the 80% range.</p>
 <p><b>The other two agents.</b> Only about {pct(trend["share_kept"])} of a topic's rise is left four weeks later (95% interval {pct(trend["share_kept_95"][0])} to {pct(trend["share_kept_95"][1])}), which is why trends only limit second posts. Creators with an auditor flag are harder to predict (error {audit["any"]["error"]:.3f} against {audit["none"]["error"]:.3f}), which supports staking less on them.</p>
 
 <h2>Limits</h2><ul>
-<li><b>Not an untouched final test.</b> We changed the model after seeing August results.</li>
+<li><b>The final test is from the same source and the same year.</b> The new creators are mostly not Indian, because we already had every channel with Indian titles. September covers those. The language-model comparison used development data.</li>
 <li><b>Prices are simulated</b>, and the choice of creators depends on them. Real quotes come first.</li>
 <li><b>It predicts views, not sales</b>, from ordinary posts rather than paid ones.</li>
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
-<li><b>It still misreads some replies.</b> On 60 replies written by a language model, it answered 27 properly, offered the right meaning as a button for 5, could not follow 11 and misread 17. We then fixed most of those, but others will exist. The page always says what changed, large budget changes are confirmed first, and every change can be undone.</li></ul>
+<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 34 properly, offered the right meaning as a button for 11, could not follow 6 and misread 9. None of those 9 changed the plan. The first 60 had 21 misreadings. The page always says what changed, large budget changes are confirmed first, and every change can be undone.</li></ul>
 <p>The repository's README has the steps to reproduce every figure here.</p></html>"""
 
 

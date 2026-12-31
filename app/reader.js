@@ -9,7 +9,7 @@ const PRODUCTS = [
   ["coding|programming|developer|bootcamp", { tech: 1, study: 0.7 }],
   ["cricket|football|badminton|bats?\\b|racket|jersey|sports?\\b", { sports: 1, fitness: 0.5, vlogs: 0.3 }],
   ["(smart)?phone|mobile (phone|repair)|laptop|ear ?(bud|phone)|headphone|gadget|software|saas|tablet|charger|power ?bank|smart ?(watch|tv|home)|camera|speaker|router|printer|\\bai\\b|electronics|bluetooth|gps\\b|drone|telescope|cover for phone|projector", { tech: 1, gaming: 0.6, study: 0.4 }],
-  ["cash ?back|debit|bank(ing)?\\b|loan|credit card|insurance|life policy|term (life|plan)|polic(y|ies)\\b|crypto|invest|mutual fund|fintech|upi\\b|trading|saving|budgeting|expense|tax\\b|gold\\b|stocks?\\b|wallet\\b", { money: 1, study: 0.4, motivation: 0.4 }],
+  ["financ(e|ial)|payments?\\b|cash ?back|debit|bank(ing)?\\b|loan|credit card|insurance|life policy|term (life|plan)|polic(y|ies)\\b|crypto|invest|mutual fund|fintech|upi\\b|trading|saving|budgeting|expense|tax\\b|gold\\b|stocks?\\b|wallet\\b", { money: 1, study: 0.4, motivation: 0.4 }],
   ["video ?game|e-?sport|gaming|console|mobile game|board game|chess|carrom|puzzle", { gaming: 1, tech: 0.6, comedy: 0.4 }],
   ["hotel|hostel|homestay|flight|travel|luggage|suitcase|holiday|resort|touris|trek|cab\\b|bus ticket", { travel: 1, vlogs: 0.7, food: 0.4 }],
   ["candle|hand-?(made|woven|carved|painted|crafted)|basket|statue|sculpture|ceramic|porcelain|lantern|craft|resin|art class|plants?\\b(?!.based)|garden|furniture|sofa|decor|mattress|bed ?(sheet|ding)|pillow|curtain|clean|detergent|appliance|mixer|cook(ware|er)|kitchen|utensil|air fryer|fans?\\b|mosquito|cooler|air condition|purifier|repellent|paints?\\b|tiles?\\b|home|interior|real estate|flats?\\b|apartment|solar|cement|plumb|bulbs?\\b|lights?\\b|lamp|laundry|torch|incense|agarbatti|umbrella|carpet|clay|pottery|bottles?\\b", { home: 1, food: 0.4, family: 0.4, vlogs: 0.4 }],
@@ -149,7 +149,8 @@ function understood(text, brief, order) {
     if (lift) return { ask: "target", lift: 1 + lift[2] / 100 };
     const spare = /contingency|reserve|buffer|set aside|keep aside/.test(t) && t.match(/(\d+) ?(%|percent)/);
     if (spare) { b.budget = Math.round(b.budget * (1 - spare[1] / 100)); return { ask: "whatif", brief: b, note: [`held ${spare[1]}% of the budget in reserve`] }; }
-    if (/instagram|insta\b|tiktok|facebook|linkedin|twitter|reels|other platforms?/.test(t)) return { ask: "platform" };
+    if (/(adjust|change|raise|increase|match|lower)\b.*\b(payment|pay|payout)s?\b.*\b(expected|likely) views/.test(t)) return { ask: "prices" };
+    if (/instagram|insta\b|tiktok|facebook|linkedin|twitter|reels|(other|different|more) platforms?/.test(t)) return { ask: "platform" };
     if (/(pay|payment|paid|fee).*per view/.test(t)) return { ask: "deal" };
     if (/(seems|looks|is|too|bit) (too )?low\b/.test(t) && all && Math.abs(all / brief.budget - 1) < 0.05 || /^why (not|don't we) .*(higher|bigger|larger) budget|^(increase|raise) (the |our |my )?budget (for|to (get|reach))/.test(t)) { b.budget = Math.round(b.budget * 1.5); return { ask: "whatif", brief: b, note: ["raised the budget by half"] }; }
     if (/\b(younger|older)\b/.test(t)) return { ask: "unknown" };
@@ -196,7 +197,7 @@ function understood(text, brief, order) {
   if (ids.length && /audience|viewers|followers are/.test(t) && !/remove|drop|replace/.test(t)) return { ask: "audience" };
   if (ids.length && /(adjust|change|increase|raise|lower|reduce|match|too)\b.*\b(payment|price|fee|payout|rate)|\b(payment|price|fee|payout|rate)\b.*\b(high|low|lower|higher)/.test(t)) return { ask: "prices" };
   if (ids.length) {
-    if (/remove|drop|without|exclude|don't (want|like|trust|think)|do not (want|like|trust)|not creator|replace|swap|lose|get rid|take (out|off)|skip|hate|bad (fit|feeling)|looks? fake|\bnot (sure|happy|convinced)/.test(t)) {
+    if (/remove|drop|without|exclude|don't (want|like|trust|think)|do not (want|like|trust)|not creator|replace|swap|lose|(change|switch) creator .*(to|for) (a|an|another|someone)\b|get rid|take (out|off)|skip|hate|bad (fit|feeling)|looks? fake|\bnot (sure|happy|convinced)/.test(t)) {
       ids.forEach(i => { if (!b.without.includes(i)) b.without.push(i); });
       b.must = b.must.filter(i => !ids.includes(i)); notes.push(`left out Creator ${ids.join(", ")}`);
     } else if (/add|include|keep|want|use|back|insist|must/.test(t)) {
@@ -226,12 +227,12 @@ function understood(text, brief, order) {
   else if (amount) { b.budget = amount; notes.push("changed the budget"); }
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
-    || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
+    || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
   if (few && !amount) { b.maxCreators = Math.max(1, Math.min(15, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
-  else if (/fewer (creators|people)|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
+  else if (/fewer (creators|people)|(reduce|cut|lower) (the )?number of creators|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/more creators|spread|too few|(less|lower|smaller).*\b(per|each) creator|(per|each) creator\b.*(less|lower|smaller)/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
   if (/safer|less risk|(lower|reduce|cut|minimi[sz]e|avoid) (the )?risk|more (certain|reliable)|play it safe|too risky/.test(t)) { b.care = "safe"; notes.push("favoured steadier creators"); }

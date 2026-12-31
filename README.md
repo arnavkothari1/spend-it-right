@@ -24,7 +24,9 @@ Python 3.11 or later, and Node 18 or later for the app's tests. Run these in ord
     pip install -r requirements.txt
     python pipeline/fetch.py        # downloads part of YouNiverse into data/; can be resumed
     python pipeline/features.py     # one row per creator and planning date
-    python pipeline/evaluate.py     # checks 1 and 3
+    python pipeline/evaluate.py     # checks 1 and 3, during development
+    python pipeline/fetch_new.py    # downloads creators the model has never met
+    python pipeline/final_test.py   # the final test, run once
     python pipeline/llm_guess.py    # check 2: runs a 4-billion-parameter model on the CPU
     python pipeline/plan_test.py    # check 4
     python pipeline/july_check.py   # how creators should be valued, using July only
@@ -40,7 +42,8 @@ For the second dataset, put `videos.pkl` from
 `pipeline/check2024/rolling2024.py` and `pipeline/check2024/score_2024.py`.
 
 `report/build.py` makes the PDF report from the saved results, and `report/film.py` films the video.
-Both need Playwright and Chrome; the video also needs ffmpeg.
+Both need Playwright and Chrome; the video also needs ffmpeg and a voice
+model (see the top of `report/film.py`).
 
 `data/` is ignored by git. `export.py` writes `data/private_names.json`, which links numbers
 to real creators, and `data/private_seed.txt`, which sets the numbering. Never publish either.
@@ -50,4 +53,5 @@ A rebuild on another computer therefore numbers creators differently.
 - YouNiverse, Manoel Horta Ribeiro and Robert West, 2021, CC BY 4.0. We use a subset.
 - YouTube Videos With View Count Time Series, Gustav Sloth, CC BY 4.0.
 - Qwen3-4B, Apache 2.0, is the language-model baseline. It also wrote the replies we tested the planner on.
+- Kokoro-82M, Apache 2.0, reads the video's narration.
 - bge-small-en-v1.5 and onnxruntime-web, both MIT, run the second reader. See `app/model/README.md`.

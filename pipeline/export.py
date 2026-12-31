@@ -84,7 +84,7 @@ def main():
     read = lambda n: json.load(open(RESULTS / n))
     trends = read("trends.json")
     (ROOT / "app").mkdir(exist_ok=True)
-    json.dump({"today": TEST, "creators": creators, "test": read("evaluation.json")["all"],
+    json.dump({"today": TEST, "creators": creators, "test": read("final_test.json")["new_creators"]["all"],
                "trend_kept": trends["share_kept"], "trends": {t: [v["word"], v["forecast"]] for t, v in trends["now"].items()}},
               open(ROOT / "app/creators.json", "w"), separators=(",", ":"))
     json.dump(secret, open(DATA / "private_names.json", "w"))

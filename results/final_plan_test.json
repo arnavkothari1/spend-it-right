@@ -1,0 +1,86 @@
+{
+ "followers": {
+  "trials": 400,
+  "total_inside_80": 0.76,
+  "own_average": {
+   "times_views": 1.04,
+   "times_views_95": [
+    0.96,
+    1.1
+   ],
+   "wins": 0.48
+  },
+  "most_followed": {
+   "times_views": 2.84,
+   "times_views_95": [
+    2.06,
+    3.47
+   ],
+   "wins": 0.97
+  },
+  "own_average_skewed": {
+   "times_views": 1.03,
+   "times_views_95": [
+    0.96,
+    1.07
+   ],
+   "wins": 0.61
+  }
+ },
+ "views": {
+  "trials": 400,
+  "total_inside_80": 0.8,
+  "own_average": {
+   "times_views": 1.28,
+   "times_views_95": [
+    1.01,
+    1.54
+   ],
+   "wins": 0.67
+  },
+  "most_followed": {
+   "times_views": 1.21,
+   "times_views_95": [
+    0.95,
+    1.4
+   ],
+   "wins": 0.67
+  },
+  "own_average_skewed": {
+   "times_views": 1.03,
+   "times_views_95": [
+    0.87,
+    1.13
+   ],
+   "wins": 0.63
+  }
+ },
+ "blend": {
+  "trials": 400,
+  "total_inside_80": 0.78,
+  "own_average": {
+   "times_views": 1.15,
+   "times_views_95": [
+    0.97,
+    1.33
+   ],
+   "wins": 0.62
+  },
+  "most_followed": {
+   "times_views": 1.43,
+   "times_views_95": [
+    1.09,
+    1.73
+   ],
+   "wins": 0.76
+  },
+  "own_average_skewed": {
+   "times_views": 0.99,
+   "times_views_95": [
+    0.91,
+    1.14
+   ],
+   "wins": 0.6
+  }
+ }
+}
