@@ -73,14 +73,14 @@ img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <h2>What the manager sees</h2>
 <p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Creators are numbered, never named. Prices are simulated.</figcaption></figure>
-<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so. Rules read most replies. When they fail, a small language model in the browser suggests what the manager may have meant, but it never sets a figure.</p>
+<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. One message can hold several requests, in English or simple Hinglish, and the planner names any part it did not act on. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so. Rules read most replies. When they fail, a small language model in the browser suggests what the manager may have meant, but it never sets a figure.</p>
 
 <h2>Three agents, one answer</h2>
 <table><tr><th>Agent<th>What it works out<th>How it shapes the plan</tr>
 <tr><td>Influencer Intel<td>Our trained model. Forecasts a creator's next post on a topic, with an 80% range<td>Sets each creator's value, so the plan changes when a forecast changes</tr>
 <tr><td>Trend Scout<td>Whether a topic is growing, steady or cooling against its creators' usual views<td>A cooling topic gets one post, not two</tr>
 <tr><td>Campaign Auditor<td>Sudden follower jumps, lost views, and unusual views per follower<td>A flag lowers the creator's value, allows one post, and caps them at 10% of the budget</tr></table>
-<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. A flag is a reason to check, not an accusation. Every figure comes from the data, the model or a stated assumption. No language model writes the plan, so none can invent a number.</p>
+<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. It also shows what each agent changed. A flag is a reason to check, not an accusation. Every figure comes from the data, the model or a stated assumption. No language model writes the plan, so none can invent a number.</p>
 
 <h2>Data</h2>
 <table><tr><th>Dataset<th>Used for<th>Timing</tr>
@@ -113,8 +113,8 @@ img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
-<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 34 properly, offered the right meaning as a button for 11, could not follow 6 and misread 9. None of those 9 changed the plan. The first 60 had 21 misreadings. The page always says what changed, large budget changes are confirmed first, and every change can be undone.</li></ul>
-<p>The repository's README has the steps to reproduce every figure here.</p></html>"""
+<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 31 properly, offered the right meaning as a button for 11, could not follow 9 and misread 9. Three of those 9 changed the plan, and we have fixed them since. The first 60 had 21, but the last four sets show no steady improvement. Hinglish is checked only on our own sentences. Every change is shown and can be undone.</li></ul>
+<p>The repository's README shows how to reproduce every figure.</p></html>"""
 
 
 def main():

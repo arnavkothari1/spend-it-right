@@ -134,3 +134,9 @@ test("an instruction about a creator's posts is not a question about the creator
   assert.equal(say("Make Creator 0567 focus on sun protection myths").ask, "content");
   assert.equal(say("Increase views for Creator 0110 to 5 lakh").ask, "fixedviews");
 });
+
+test("asking for a check never changes the plan", () => {
+  for (const t of ["Check if creators can film on campus.", "Specify the type of content: educational, reviews, or testimonials.", "Check if the total cost of Rs 9,90,000 is within budget."])
+    assert.ok(!say(t).brief || say(t).ask, t);
+  assert.deepEqual(say("make sure creator 0567 is in").brief.must, ["0567"]);
+});

@@ -124,22 +124,24 @@ function audience(c, brief) {
 }
 
 // Join the three agents' views of one creator into a value the planner can compare.
-function assess(c, brief, trends) {
+// `off` names one agent to leave out, so the page can show what that agent changed.
+function assess(c, brief, trends, off) {
   let best = null;
   for (const [topic, want] of Object.entries(brief.topics)) {
     const share = c.share[topic] || 0;
     if (!share || !c.next[topic]) continue;
     const fit = (want * Math.min(1, 0.4 + share)) ** 1.5;      // a loose match must be much cheaper to win
-    const [mid, lo, hi] = c.next[topic];
+    let [mid, lo, hi] = c.next[topic];
+    if (off === "forecast") { lo += c.usual - mid; hi += c.usual - mid; mid = c.usual; }
     if (!best || fit * average(mid, lo, hi) > best.fit * average(best.mid, best.lo, best.hi)) best = { topic, fit, mid, lo, hi, share };
   }
   if (!best) return null;
   if (Object.keys(c.share).some(t => brief.avoid.includes(t))) return null;
   const reach = audience(c, brief);
   if (!reach) return null;
-  const [trend, lift] = trends[best.topic] || ["not enough data", 0];
+  const [trend, lift] = off === "trend" ? ["steady", 0] : trends[best.topic] || ["not enough data", 0];
   best.mid += lift; best.lo += lift; best.hi += lift;      // what is likely to be left of the topic's move
-  const doubtful = c.check.length > 0;
+  const doubtful = off !== "audit" && c.check.length > 0;
   // Settling rules: doubts limit exposure, they do not ban; a cooling topic gets no second post.
   const maxPosts = doubtful || trend === "cooling" ? 1 : 2;
   const views = 10 ** best.mid;
@@ -157,6 +159,7 @@ function options(a, brief) {
     const cost = Math.round(a.c.price * (posts === 2 ? 1.9 : 1) / STEP) * STEP;
     // Better to hand money back than to buy views nobody would pay this much for.
     if (cost / (a.views * posts) > brief.maxPerView) continue;
+    if (brief.maxPay && cost > brief.maxPay) continue;
     if (cost <= brief.budget * cap) out.push({ posts, cost, worth: a.worth * (posts === 2 ? 1.75 : 1) });
   }
   return out;
@@ -223,11 +226,11 @@ function budgetFor(data, brief, views) {
   return null;
 }
 
-function makePlan(data, brief) {
+function makePlan(data, brief, off) {
   const pool = [], out = new Set(brief.without), must = new Set(brief.must);
   for (const c of data.creators) {
     if (out.has(c.id)) continue;
-    const a = assess(c, brief, data.trends);
+    const a = assess(c, brief, data.trends, off);
     if (a && (!brief.maxFollowers || c.followers <= brief.maxFollowers) && (!brief.minFollowers || c.followers >= brief.minFollowers)) pool.push(a);
   }
   // Creators the manager insists on are paid for first; the rest of the budget is then optimised.
@@ -247,6 +250,20 @@ function makePlan(data, brief) {
   const famous = pool.filter(a => !ids.has(a.c.id) && a.c.price <= brief.budget).sort((x, y) => y.c.followers - x.c.followers)[0] || null;
   return { brief, chosen, spent, left: brief.budget - spent, pool, missed, famous,
            total: chosen.length ? expect(chosen) : { lo: 0, mid: 0, hi: 0 } };
+}
+
+// Plan again with each agent left out in turn, then judge every version by the full forecast.
+function influence(data, plan) {
+  const now = new Set(plan.chosen.map(a => a.c.id)), out = {};
+  for (const off of ["forecast", "trend", "audit"]) {
+    const alt = makePlan(data, plan.brief, off);
+    const real = alt.chosen.map(a => ({ ...assess(a.c, plan.brief, data.trends), posts: a.posts, cost: a.cost }));
+    const odd = real.filter(a => a.doubtful), kept = plan.chosen.filter(a => a.doubtful);
+    const sum = xs => xs.reduce((s, a) => s + a.cost, 0);
+    out[off] = { swapped: real.filter(a => !now.has(a.c.id)).length, of: real.length, views: real.length ? expect(real).mid : 0,
+      doubtful: sum(odd), doubtfulNow: sum(kept), second: real.filter(a => a.trend === "cooling" && a.posts > 1).map(a => a.c.id) };
+  }
+  return out;
 }
 
 // How this post compares with the creator's usual, in words.
@@ -323,9 +340,80 @@ function whyNot(data, plan, id) {
   return { text, offer: id, alt };
 }
 
-return { STEP, NAMES, CHECKS, average, INDIAN, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, versus, why, doubts, mostFollowed, whyNot };
+return { STEP, NAMES, CHECKS, average, INDIAN, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, influence, versus, why, doubts, mostFollowed, whyNot };
+})();
+const hinglish = (() => {
+// Hinglish (Hindi in English letters) put into the plain English that the rules already read.
+const MARK = /\b(karo|kar ?do|kar ?dijiye|kar ?ke|karke|karna|karein|kijiye|hata|hatao|hatado|nikal|nikalo|kyun?|kyo|kyon|kitn[aei]|chahiye|chahte|nahin?|hain?|kya|kaun|kaunse|kaise|badha|badhao|ghata|ghatao|dikhao|batao|bata|paisa|paise|rakho|rakhna|sirf|zyada|jyada|dalo|daal|daalo|theek|thik|mehe?nga|mehe?nge|sasta|saste|chh?ote|bade|bada|wapas|kharcha|bharosa|asli|nakli|wale?|wali|lekar|liye|humein|hume|hamare|hamara|humara|accha|acha|bahut|thoda|jagah|badle|aur bhi)\b/g;
+const isHinglish = t => new Set(t.toLowerCase().match(MARK) || []).size > 0;
+
+const WORDS = [[/\bladki(yon|yaan|yan|ya)?\b|\bmahila(on|yen)?\b|\bauraton\b/g, "women"], [/\bladk(e|on)\b/g, "boys"], [/\bbacch?(on|e|a)\b/g, "kids"], [/\bkapd(e|on|a)\b/g, "clothes"],
+  [/\bjoot(e|on|a)\b/g, "shoes"], [/\bsabun\b/g, "soap"], [/\bdoodh\b/g, "milk"], [/\bkhan[ae]\b/g, "food"], [/\bpadhai\b/g, "study"], [/\bkitab(en|on|ein)?\b/g, "books"], [/\bgaadi(yan|yon)?\b/g, "cars"],
+  [/\bghar\b/g, "home"], [/\btel\b/g, "cooking oil"], [/\bgehne\b/g, "jewellery"], [/\bkhel\b/g, "sports"], [/\bsafar\b/g, "travel"], [/\bdawai(yan)?\b/g, "medicine"], [/\bgaan[ae]\b/g, "songs"], [/\bfilmein\b/g, "film"], [/\bsehat\b/g, "health"]];
+const englishWords = text => WORDS.reduce((t, [rx, w]) => t.replace(rx, w), text.toLowerCase());
+
+const NO = /\b(mat|nahin?|hata\w*|nikal\w*|band|bina|drop|remove)\b/, WHY = /\b(kyun?|kyon?)\b/;
+const has = (t, rx) => rx.test(t);
+
+// `find` gives the creators, topics, languages and money named in a clause.
+function english(text, budget, find) {
+  const t = englishWords(text).replace(/\blaakh\b/g, "lakh"), { ids, topics, langs, amount, rupees } = find(t);
+  const who = ids.map(i => `creator ${i}`).join(" and "), no = has(t, NO);
+  if (/\b(wapas|pehle jaisa|undo)\b/.test(t)) return "undo";
+  if (/\b(agar|if)\b/.test(t) && amount) return `what if the budget is ${rupees}`;
+  if (ids.length) {
+    if (/\b(ki jagah|ke badle|instead)\b/.test(t) && ids.length === 2) return `replace creator ${ids[0]} with creator ${ids[1]}`;
+    if (has(t, WHY)) return no && !/\b(hata|nikal)/.test(t) ? `why not ${who}` : `why ${who}${/mehe?ng|paisa|paise|zyada/.test(t) ? " so expensive" : ""}`;
+    if (/\b(flop|fail)\b/.test(t)) return `what if ${who} flops`;
+    if (no) return `drop ${who}`;
+    if (/kitn[aei]|kya\b/.test(t)) return `tell me about ${who}`;
+    if (/\b(zyada|jyada|aur|badha\w*)\b.*\b(paisa|paise|post|video|budget)|\b(paisa|paise|budget)\b.*\b(zyada|jyada|badha\w*)/.test(t)) return `spend more on ${who}`;
+    if (/\b(rakh\w*|da+l\w*|jod\w*|add|lo|le lo|chahiye|include|shamil)\b/.test(t)) return `keep ${who}`;
+    return `why ${who}`;
+  }
+  if (amount) {
+    const views = /\bviews?\b/.test(t);
+    if (views) return `can we get ${rupees} views`;
+    const up = /badha|zyada|jyada|increase|raise|\badd\b|\baur\b/.test(t), down = /\bkam\b|ghata|cut|reduce/.test(t), to = /\btak\b|\bkar ?ke\b|\bmein\b|\bme\b/.test(t);
+    if (has(t, WHY) || /mehe?ng/.test(t)) return "too expensive";
+    if (/\b(kya|kitn[aei])\b/.test(t)) return `what if the budget is ${rupees}`;
+    if (up && !to && amount < budget) return `increase the budget by ${rupees}`;
+    if (down && !to && /\bse kam\b|\bby\b/.test(t) && amount < budget / 2) return `cut the budget by ${rupees}`;
+    return `make the budget ${rupees}`;
+  }
+  const pct = t.match(/(\d+) ?(%|percent)/);
+  if (pct && /budget|paisa|paise|kharcha/.test(t)) return `${/badha|zyada|jyada|increase/.test(t) ? "increase" : "cut"} the budget by ${pct[1]}%`;
+  if (/mehe?ng|zyada paisa|bahut zyada/.test(t)) return "too expensive";
+  if (/\b(asli|nakli|fake|farzi)\b/.test(t)) return "are they fake";
+  if (/\brisk\b/.test(t) && /\b(kam|safe|nahin?)\b/.test(t) || /\bsafe\b.*\b(khel\w*|rakh\w*|kar\w*|plan)\b/.test(t) && !/\bkya\b/.test(t)) return "play it safer";
+  if (/risk/.test(t) && /\b(sabse|kaun|kis)/.test(t)) return "who is the riskiest";
+  if (/bharosa|\bpakk[aei]\b|\bsure\b|\brisk\b|guarantee/.test(t)) return "how sure are you";
+  if (langs.length) return no ? `no ${langs.join(" and ")}` : /\bkitn[aei]|\bkya\b|\bkaun/.test(t) ? text : /\b(bhi|add|aur)\b/.test(t) ? `also ${langs.join(" and ")}` : `only ${langs.join(" and ")}`;
+  if (/\bchh?ot[ei]\b|\bsmall/.test(t)) return no ? "no small creators" : "smaller creators only";
+  if (/\bbad[ei]\b|\bfamous\b|\bmashhoor\b/.test(t)) return no ? "smaller creators only" : has(t, WHY) || /\bkya\b/.test(t) ? "compare with the most followed" : "bigger creators";
+  if (topics.length && /kitn[aei]|trend|chal rah[aei]/.test(t)) return `is ${topics[0]} trending`;
+  if (topics.length) return has(t, WHY) ? `why ${topics[0]}` : no ? `no ${topics.join(" and ")}` : /\bkam\b/.test(t) ? `less ${topics[0]}` : /\bsirf\b/.test(t) ? `only ${topics.join(" and ")}` : /\bkya\b/.test(t) && !/\bsakt/.test(t) ? text : `more ${topics.join(" and ")}`;
+  if (/creators?|log\b|influencers?/.test(t) && /\bkam\b/.test(t)) return "fewer creators";
+  if (/creators?|influencers?/.test(t) && /\b(badha\w*|zyada|jyada)\b/.test(t)) return "more creators";
+  const n = t.match(/\b(\d{1,2}|ek|do|teen|char|paanch)\b (?:hi )?(creators?|log|influencers?)/);
+  if (n && !/\bkya\b|kyun?/.test(t)) return `only ${{ ek: 1, do: 2, teen: 3, char: 4, paanch: 5 }[n[1]] || n[1]} creators`;
+  if (/\b(kaun|aur|koi)\b.*\b(creators?|options?|naam)\b/.test(t) && /\b(aur|doosr[aei]|dusr[aei]|alag)\b/.test(t)) return "who else";
+  if (/\bviews?\b/.test(t)) return /\b(badha\w*|zyada|jyada)\b/.test(t) ? text : "how many views in total";
+  if (/\b(sales?|bikri|order|download|customers?|fayda|faida|profit)\b/.test(t)) return "what about sales";
+  if (/\b(kab|din|kitna time|kitne time)\b/.test(t)) return "how long will it take";
+  if (/\bbudget\b|\bkharcha\b|\bpais[ae]\b/.test(t) && /\b(kahan|kaise|kis|kise|kisko|batao|dikhao|breakdown|split|kitn[aei])\b/.test(t)) return "show the budget split";
+  if (/\bbudget\b|\bkharcha\b/.test(t) && /\bkam\b|ghata|badha|zyada|jyada/.test(t)) return /badha|zyada|jyada/.test(t) ? "increase the budget" : "cut the budget";
+  if (/\b(kaise|kis basis|kyun?|kyon?)\b.*\b(chun\w*|choose|select\w*|decide|liya|liye|pick)\b/.test(t)) return no ? "why not" : "how did you choose";
+  if (/\b(boss|summary|short mein|short me)\b/.test(t)) return "summarise this for my boss";
+  if (/\b(manzoor|approve|final kar)/.test(t)) return no ? text : "approve";
+  if (/^(ha+n,? )?(theek|thik|accha|acha|sahi|badhiya)( hai)?[.! ]*$/.test(t)) return "ok";
+  return text;
+}
+
+return { isHinglish, englishWords, english };
 })();
 const reader = (() => {
+const { english, englishWords, isHinglish } = hinglish;
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
 // Each entry: words at the start of which a match counts, then how well each topic suits buyers (a judgement).
 const PRODUCTS = [
@@ -376,6 +464,7 @@ const REGIONS = [[/south(ern)? ind|southern (region|state|language)/, ["tamil", 
 const CANNOT = [[/marathi|maharashtra|mumbai|pune\b/, "Marathi creators"], [/\bodia|odisha/, "Odia creators"], [/assam/, "Assamese creators"], [/bhojpuri|bihar/, "Bhojpuri creators"],
   [/tier.?(2|3|two|three)|small towns?|rural|villages?|farmers?/, "small-town or rural viewers"], [/\b(men|women|boys|girls|male|female)\b/, "viewers by gender"],
   [/\b(aged?|above|over|under) \d\d\b|senior citizen|elderly/, "viewers by age"], [/instagram|reels?\b|insta\b/, "Instagram accounts, only YouTube"]];
+const MOST = 40;      // creators in one plan
 const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
@@ -392,7 +481,7 @@ function money(text) {
   const t = list(text.toLowerCase()).replace(new RegExp(CROWD, "g"), " ");
   const m = t.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|m\b)/);
   if (m) return size(m[1], m[2]);
-  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|use|be|pay)\s*(\d{4,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
+  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|be|pay)\s*(\d{4,})/) || t.match(/\buse\s*(\d{5,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
   return p ? +p[1] : null;
 }
 
@@ -400,7 +489,7 @@ const topicsIn = t => Object.keys(TOPIC_WORDS).filter(k => TOPIC_WORDS[k].test(t
 const langsIn = t => [...new Set([...LANGS.filter(l => new RegExp(`\\b${l}\\b`).test(t)), ...REGIONS.flatMap(([rx, ls]) => rx.test(t) ? ls : [])])];
 
 function readGoal(text) {
-  const t = text.toLowerCase(), topics = {}, avoid = new Set(), who = [];
+  const t = isHinglish(text) ? englishWords(text) : text.toLowerCase(), topics = {}, avoid = new Set(), who = [];
   const [main, ...no] = t.split(/\b(?:avoid(?:ing)?|but not|except|no )\b/);
   const add = (o, k = 1) => { for (const [n, w] of Object.entries(o)) topics[n] = Math.max(topics[n] || 0, w * k); };
   let product = false;
@@ -417,7 +506,7 @@ function readGoal(text) {
   return {
     goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, understood: product || who.length > 0,
     market: abroad ? "abroad" : "india", languages: langs, care: /safe|low risk|careful|reliable/.test(t) ? "safe" : "balanced",
-    maxPerView: 3, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
+    maxPerView: 3, maxPay: null, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
     cannot: CANNOT.filter(([rx]) => rx.test(t)).map(x => x[1]), aim: (t.match(AIMS) || [])[0] || null,
   };
 }
@@ -433,10 +522,12 @@ function question(b) {
 
 // Read a push-back. Returns { brief, note } for a change, { ask } for a question, or { unclear }.
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
-function readReply(text, brief, order = []) {
+function single(text, brief, order) {
   const r = understood(text, brief, order);
   // A question never changes the plan by itself: show what would happen, and let the manager choose.
   // So does a change that moves the budget more than threefold: it is likelier to be a misreading.
+  // Asking me to check something is not an instruction to change it. Leave it to the second reader.
+  if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
   if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
@@ -444,14 +535,85 @@ function readReply(text, brief, order = []) {
   return r;
 }
 // "Not 9.9 lakh" and "we can't afford 9.9 lakh" name a figure to leave behind, not one to use.
-const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{3,})/gi;
+const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{4,})/gi;
+const idsIn = (t, order) => {
+  const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
+  for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
+  // A bare number like 1085 is a creator when it follows a verb used for creators. No budget is that small.
+  for (const m of t.matchAll(/\b(?:add|drop|keep|include|remove|swap|replace|with|for|use|instead of|about|not|why)\s+([1-9]\d{3})\b(?!,?\d|\s*(?:to|rs|rupees|more|extra|each|per|for|views|followers|subscribers|people|k\b|lakh))|^([1-9]\d{3}) (?:ki|ko|kyun?|hata)\b/g)) {
+    const id = m[1] || m[2]; if (!/^20[12]\d$/.test(id) && !ids.includes(id)) ids.push(id);
+  }
+  return ids.sort((a, b) => t.indexOf(a) - t.indexOf(b));
+};
+const plain = (text, brief, order) => isHinglish(text) ? english(text, brief.budget, t => {
+  const views = amounts(list(t)), amount = views && /views/.test(views[0]) ? size(views[1], views[2]) : money(t);
+  return { ids: idsIn(t, order), topics: topicsIn(t.replace(/\bmoney\b/g, "")), langs: langsIn(t), amount, rupees: amount };
+}) : text;
+
+// One message can ask for several things. Cut it where a new instruction or question begins; anything else stays with
+// the words before it, so "0110 and 0567" and "Hindi and Tamil" are never pulled apart.
+const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
+function clauses(text) {
+  const out = [];
+  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|but|then|while|plus|aur|lekin)\s+/i)) {
+    const c = raw.trim();
+    if (!c) continue;
+    if (out.length && !STARTS.test(c) && !isHinglish(c)) out[out.length - 1] += `, ${c}`; else out.push(c);
+  }
+  return out;
+}
+
+// What the message named that the change left untouched. The page admits it instead of saying only "Done".
+function overlooked(text, before, after, order, spoke) {
+  const t = text.toLowerCase(), out = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of idsIn(t, order)) if (!after.without.includes(id) && !after.must.includes(id)) out.push(`Creator ${id}`);
+  for (const k of topicsIn(t.replace(/\bmoney\b/g, ""))) if (before.topics[k] === after.topics[k] && !(after.topics[k] >= 0.8) && !after.avoid.includes(k)) out.push(k);
+  if (!spoke && same(before.languages, after.languages)) out.push(...langsIn(t).filter(l => !after.languages.includes(l)).map(l => l[0].toUpperCase() + l.slice(1)));
+  if (money(text.replace(OLD, " ")) && before.budget === after.budget && before.maxPay === after.maxPay && money(text) !== after.budget) out.push("the amount of money");
+  return out;
+}
+
+// Returns one reading, as before, or for a message with several parts:
+// { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
+function readReply(text, brief, order = []) {
+  text = text.replace(/[’‘]/g, "'");
+  const parts = clauses(text), finish = r => {
+    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked(text, brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
+    return r;
+  };
+  if (parts.length > 1) {
+    const wondering = /^(?:and |so )?what (?:if|about if|happens if)\b/i.test(text);
+    let now = brief, ask = false; const note = [], asks = [], missed = [];
+    parts.forEach((c, i) => {
+      const r = single(plain(wondering && i ? c.replace(/^(?:i|we) /i, "") : c, now, order), now, order);
+      if (r.brief && !(r.ask && r.ask !== "whatif")) { now = r.brief; ask ||= r.ask === "whatif"; note.push(...r.note); }
+      else if (r.ask && r.ask !== "thanks") asks.push(r);
+      else if (r.approve) asks.push({ ask: "approvelater" });
+      else if (r.unclear) missed.push(c);
+    });
+    const did = note.length > 0, kinds = asks.filter(a => a.ask !== "approvelater");
+    if (did && (note.length > 1 || kinds.length || missed.length || asks.length)) {
+      const times = now.budget / brief.budget;
+      if (now.budget < 10000) return { ask: "howmuch" };
+      const r = { brief: now, note: [...new Set(note)] };
+      if (ask || times < 1 / 3 || times > 3) r.ask = "whatif";
+      if (asks.length) r.asks = asks;
+      if (missed.length) r.missed = missed;
+      return finish(r);
+    }
+    const left = missed.filter(c => /^(also |and |please )*(add|include|change|cut|reduce|raise|increase|drop|remove|make|use|focus|limit|request|ask|offer)\b/i.test(c));
+    if (!did && kinds.length === 1 && left.length) return { asks: kinds, missed: left };
+    if (!did && new Set(kinds.map(a => JSON.stringify(a))).size > 1) return { asks: kinds.slice(0, 3) };
+  }
+  return finish(single(plain(text, brief, order), brief, order));
+}
+
 function understood(text, brief, order) {
   const all = money(text);
   text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
   if (!/creator|#\s*\d|\b\d{4}\b/i.test(text.replace(/\d+ creators/gi, "")) && (all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
   const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
-  const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
-  for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
+  const ids = idsIn(t, order);
   const spot = t.replace(/who('s| is)( the)? (cheapest|biggest|smallest)$/, "the $3 one").match(/\b(first|top|biggest|most expensive|costliest|second|third|fourth|fifth|last|cheapest|smallest)\b(?: \w+)? (one|creator|pick|name|person|guy)\b/);
   if (!ids.length && spot && order.length) {
     const i = { second: 1, third: 2, fourth: 3, fifth: 4, last: order.length - 1, cheapest: order.length - 1, smallest: order.length - 1 }[spot[1]] ?? 0;
@@ -461,18 +623,51 @@ function understood(text, brief, order) {
   const what = t.match(/^(?:and )?what (?:if|would happen if|happens if|about if)\b(.*)/);
   if (/\b(flops?|fails?|bombs?|underperforms?|does badly|doesn't work)\b/.test(t)) return { ask: "flop", id: ids[0] || order[0] };
   const goal = amounts(list(t));
-  if (goal && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
+  if (/^why\b/.test(t) && ids.length && /\bviews\b/.test(t)) return { ask: "why", id: ids[0] };
+  if (goal && !/payment|\bpay\b|\bfee\b/.test(t) && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
   if (/trend|cooling|growing|popular(?!ity| (among|with|creators?|names?|channels?|ones?|influencers?))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
   if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not (this|that|them|him|her|someone|the|creator|#|\d{4})\b|^why not\W*$|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
-  if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0] };
+  if (/^why\b.*\bnamed\b/.test(t)) return { ask: "names" };
+  if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0], ...(/cost|expensive|pric|dear|so (much|high)|(pay|paid|money|fee)/.test(t) && { cost: true }) };
+  if (/\bagents?\b|trend scout|auditor|influencer intel/.test(t)) return { ask: "agents" };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
+  // "15 creators at ₹66,000 each": prices belong to the creators, so this is a ceiling on what any one of them gets.
+  const each = !ids.length && /\b(each|apiece|(per|a|for every|for each) (creator|person|influencer))\b/.test(t) && !/views|per post/.test(t) && (money(t) || +(list(t).match(/\b\d{5,}\b/) || [0])[0]);
+  if (each >= 10000 && each <= brief.budget * 0.3 && !/^(is|are|was|why|how|what)\b/.test(t) && /\b(change|adjust|set|pay|limit|cap|keep|reduce|lower|cut|shift|switch|move|consider|use|hire|make|need|want|give|go|try|at most|no more|max\w*|under|below)\b/.test(t)) {
+    const n = t.match(/\b(\d{1,3}) (?:creators|people|influencers|names)/), down = /limit|cap\b|max|at most|reduce|lower|cut|no more|under|below/.test(t);
+    if (n || down || !/increase|raise|bump|boost/.test(t)) {
+      b.maxPay = each; notes.push(`kept each creator to at most ₹${each.toLocaleString("en-IN")}`);
+      if (n) { b.maxCreators = Math.max(1, Math.min(MOST, +n[1])); notes.push(`allowed up to ${b.maxCreators} creators${+n[1] > MOST ? ", the most I can plan at once" : ""}`); }
+      topicsIn(t.replace(/\bmoney\b/g, "")).forEach(x => { b.topics[x] = 1; notes.push(`favoured ${x}`); });
+      return { brief: b, note: notes };
+    }
+  }
+  if (/\bnamed\b|\bnames? (like|such)|numbers? instead of names?/.test(t)) return { ask: "names" };
+  if (/^(please )?(change|switch|move|pivot)\b.*\b(product|promotion|campaign|launch)\b.*\b(to|from)\b/.test(t) && !/topic/.test(t) && !money(t)) return { ask: "newproduct" };
+  if (/discount|coupon|promo code|referral/.test(t)) return { ask: "track" };
+  if (/track record|\bproven\b/.test(t) && !/^(is|are|do|does|have|has|what|which|who)\b/.test(t)) { b.care = "safe"; return { brief: b, note: ["favoured steadier creators"] }; }
+  if (/(timeline|schedule|calendar)\b.*\b(content|post(s|ing)?|creation|upload)|\bshorts\b/.test(t)) return { ask: "content" };
+  if (!ids.length && /\b(cost|price|pay|paid)\b.*\bper view\b.*\b(each|every|per creator|by creator)/.test(t)) return { ask: "rate", each: true };
+  if (!ids.length && !money(t) && /\b(adjust|change|set|alter)\b.*\bpayments?\b.*\b(per|each) creator/.test(t)) return { ask: "prices" };
+  if (!ids.length && /\b(avoid|no|drop|remove|skip|exclude)\b.*\btopic\b/.test(t) && !topicsIn(t).length) return { ask: "topics" };
+  if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && !/payment|\bpay\b|\bfee\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
+  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend)/.test(t)) return { ask: "why", id: ids[0], cost: true };
+  if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
+  if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
   if (!ids.length) {
+    const top = t.match(/\b(?:only|just|limit|stick|keep|focus)\b.*\btop (\d{1,2}|two|three|four|five|six|seven|eight)\b/);
+    if (top) { b.maxCreators = +top[1] || NUM[top[1]]; return { brief: b, note: [`limited the plan to ${b.maxCreators} creators`] }; }
+    if (/(reduce|cut|lower) (the )?number of (creators|people|influencers)\b(?! (?:down )?to \d)/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); return { brief: b, note: [`limited the plan to ${b.maxCreators} creators`] }; }
+    const up = t.match(/\b(?:increase|raise|grow|bring|take)\b.*\bcreators?(?: count)? (?:up )?to (\d{1,3})\b/);
+    if (up) { b.maxCreators = Math.min(MOST, +up[1]); b.maxShare = 0.15; return { brief: b, note: [`allowed up to ${b.maxCreators} creators${+up[1] > MOST ? ", the most I can plan at once" : ""}`] }; }
+    if (/(no|remove|lift|drop) (the )?(cap|limit|ceiling)\b/.test(t)) { b.maxPay = null; b.maxShare = 0.45; return { brief: b, note: ["lifted the ceiling on each creator"] }; }
+    if (/\b(change|switch|set|move)\b.*\btopics? to\b/.test(t) && !topicsIn(t.split(/topics? to/)[1]).length) return { ask: "content" };
     const lift = /\bviews?\b|reach/.test(t) && t.match(/(increase|raise|grow|boost|more|lift)\b.*?(\d+) ?(%|percent)/);
     if (lift) return { ask: "target", lift: 1 + lift[2] / 100 };
     const spare = /contingency|reserve|buffer|set aside|keep aside/.test(t) && t.match(/(\d+) ?(%|percent)/);
@@ -524,14 +719,23 @@ function understood(text, brief, order) {
   if (ids.length && /should (focus|include|mention|say|show|talk|be about)|(change|switch) .*\btopic\b|\b(content|script)\b/.test(t)) return { ask: "content" };
   if (ids.length && /audience|viewers|followers are/.test(t) && !/remove|drop|replace/.test(t)) return { ask: "audience" };
   if (ids.length && /(adjust|change|increase|raise|lower|reduce|match|too)\b.*\b(payment|price|fee|payout|rate)|\b(payment|price|fee|payout|rate)\b.*\b(high|low|lower|higher)/.test(t)) return { ask: "prices" };
+  const swap = ids.length === 2 && (/\b(swap|replace|switch|change|trade)\b.*\b(with|for|to|by)\b/.test(t) ? ids : /\binstead of\b/.test(t) ? (/^instead of/.test(t) ? ids : [ids[1], ids[0]]) : null);
+  if (swap) {
+    b.without = [...b.without.filter(i => i !== swap[1]), swap[0]]; b.must = [...b.must.filter(i => i !== swap[0] && i !== swap[1]), swap[1]];
+    return { brief: b, note: [`replaced Creator ${swap[0]} with Creator ${swap[1]}`] };
+  }
   if (ids.length) {
     if (/remove|drop|without|exclude|don't (want|like|trust|think)|do not (want|like|trust)|not creator|replace|swap|lose|(change|switch) creator .*(to|for) (a|an|another|someone)\b|get rid|take (out|off)|skip|hate|bad (fit|feeling)|looks? fake|\bnot (sure|happy|convinced)/.test(t)) {
       ids.forEach(i => { if (!b.without.includes(i)) b.without.push(i); });
       b.must = b.must.filter(i => !ids.includes(i)); notes.push(`left out Creator ${ids.join(", ")}`);
-    } else if (/add|include|keep|want|use|back|insist|must/.test(t)) {
+      const wanted = /\b(replace|swap|change|switch)\b.*\b(with|for|to)\b/.test(t) ? topicsIn(t.split(/\b(?:with|for|to)\b/).slice(1).join(" ")) : [];
+      if (wanted.length) { wanted.forEach(k => { b.topics[k] = 1; b.avoid = b.avoid.filter(x => x !== k); }); notes.push(`favoured ${wanted.join(" and ")}`); }
+    } else if (/add|include|keep|want|use|back|insist|must|make sure|ensure/.test(t)) {
       ids.forEach(i => { if (!b.must.includes(i)) b.must.push(i); });
       b.without = b.without.filter(i => !ids.includes(i)); notes.push(`made sure Creator ${ids.join(", ")} is in`);
     }
+    // An instruction I can't place is not a question about the creator.
+    if (!notes.length && /^(please )?(switch|change|make|have|get|let|ask|tell|give|move|focus)\b/.test(t)) return /\b(focus|post|topic|video|content|tips|cover|promote|talk|film|show)/.test(t) ? { ask: "content" } : { unclear: true };
     return notes.length ? { brief: b, note: notes } : { ask: "why", id: ids[0] };
   }
   const crowd = amounts(list(t));
@@ -559,7 +763,7 @@ function understood(text, brief, order) {
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
-  if (few && !amount) { b.maxCreators = Math.max(1, Math.min(15, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
+  if (few && !amount) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/fewer (creators|people)|(reduce|cut|lower) (the )?number of creators|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/more creators|spread|too few|(less|lower|smaller).*\b(per|each) creator|(per|each) creator\b.*(less|lower|smaller)/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
@@ -658,7 +862,7 @@ async function meaning(kind, text, wait = 25000) {
 return { pieces, likeliest, wake, meaning };
 })();
 const app = (() => {
-const { INDIAN, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } = engine;
+const { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } = engine;
 const { meaning, wake } = understand;
 const { readGoal, readReply, question, money } = reader;
 
@@ -684,6 +888,7 @@ function assumptions(b) {
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
   if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
   else if (b.market === "india") s.push("favoured creators whose titles suggest an Indian audience");
+  if (b.maxPay) s.push(`paid nobody more than ${rupees(b.maxPay)}`);
   const out = [s.join(", ").replace(/, ([^,]*)$/, ", and $1") + "."];
   if (b.cannot.length) out.push(`My data can't pick out ${b.cannot.join(" or ")}, so I did not filter on that.`);
   if (b.aim) out.push(`You mentioned ${b.aim}. I can only plan for views.`);
@@ -726,6 +931,17 @@ function settled(p) {
   return out;
 }
 
+// What each agent changed, found by planning again without it. Judged by our own forecast, and the page says so.
+function agents(p) {
+  const { forecast: f, trend: t, audit: a } = influence(data, p), now = p.total.mid, far = x => Math.abs(x / now - 1) >= 0.02;
+  const others = n => n ? `${n} of the ${p.chosen.length > n ? "picks" : "creators"} would be ${n === 1 ? "someone else" : "different people"}` : "the same creators would be picked";
+  const out = [["Influencer Intel", f.swapped ? `without its forecast, going only by each creator's usual views, ${others(f.swapped)}` + (far(f.views) && f.views < now ? `, and I'd expect ${count(now - f.views)} fewer views.` : ", for about the same views.") : "its forecast agreed with each creator's usual views, so it changed nobody."]];
+  out.push(["Trend Scout", t.second.length ? `it stopped a second post on a cooling topic for ${t.second.map(x => "Creator " + x).join(", ")}.` : t.swapped ? `without it, ${others(t.swapped)}.` : "it changed nobody here."]);
+  const kept = a.doubtful - a.doubtfulNow;
+  out.push(["Campaign Auditor", kept > 0 ? `it kept ${rupees(kept)} away from creators with unusual numbers.` + (a.views > now && far(a.views) ? ` That caution gives up about ${count(a.views - now)} expected views.` : "") : a.swapped ? `without it, ${others(a.swapped)}.` : "it found nothing here that changed the plan."]);
+  return out;
+}
+
 function gaveUp(p) {
   const out = [], f = p.famous;
   if (f) {
@@ -733,6 +949,10 @@ function gaveUp(p) {
   }
   const next = p.missed.find(a => !a.doubtful && a !== f && options(a, p.brief).length);
   if (next) out.push(`Next in line: Creator ${next.c.id}, ${rupees(next.c.price)} a post for about ${count(next.views)} views.`);
+  if (p.chosen.length === p.brief.maxCreators && p.brief.maxCreators <= 20) {
+    const more = makePlan(data, { ...p.brief, maxCreators: p.brief.maxCreators * 2 });
+    if (more.total.mid > p.total.mid * 1.1) out.push(`I stopped at ${p.brief.maxCreators} creators, because each one takes work to manage. With ${more.chosen.length}, the same budget should bring about ${count(more.total.mid)} views. Say "up to ${more.chosen.length} creators" if you can handle that many.`);
+  }
   if (p.left >= 25000) out.push(`${rupees(p.left)} is unspent. The remaining options cost more than ₹${p.brief.maxPerView} for each expected view or broke the limits you set. Say "spend it all" to override me.`);
   return out;
 }
@@ -780,7 +1000,10 @@ function draw(note) {
       kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
     }
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
-    kids.push(el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
+    kids.push(el("h2", { textContent: "What each agent changed" }),
+      el("p", { className: "small", textContent: "I planned again without each one. Views are my own estimate." }),
+      el("ul", {}, ...agents(p).map(([name, what]) => el("li", {}, el("strong", { textContent: name + ": " }), what))),
+      el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
       el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
       el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p)));
     if (approved) kids.push(el("div", { className: "done", role: "status" }, el("strong", { textContent: "Approved." }),
@@ -816,10 +1039,11 @@ function say(text, me) {
   p.scrollIntoView({ block: "nearest" });
 }
 
+const and = xs => xs.length < 2 ? xs.join() : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 function compare(old, now, notes) {
   const a = new Set(old.chosen.map(x => x.c.id)), b = new Set(now.chosen.map(x => x.c.id));
   const gone = [...a].filter(x => !b.has(x)), came = [...b].filter(x => !a.has(x));
-  const s = [`I ${notes.join(", ")}.`];
+  const s = [`I ${and(notes)}.`];
   s.push(old.spent === now.spent && old.total.mid === now.total.mid ? "The plan stays the same."
     : `Spend went from ${rupees(old.spent)} to ${rupees(now.spent)}, and expected views from ${count(old.total.mid)} to ${count(now.total.mid)}.`);
   if (gone.length) s.push(`Out: ${gone.map(x => "Creator " + x).join(", ")}.`);
@@ -833,7 +1057,7 @@ function change(brief, notes) {
   history.push(plan); approved = false; offer = null;
   plan = makePlan(data, brief);
   const note = compare(old, plan, notes);
-  draw(note); say("Done. The top of the plan says what changed.");
+  draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
   $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
@@ -852,7 +1076,19 @@ function reply(text, quiet) {
     if (/^(yes|ok|sure|do it|go)/i.test(text.trim())) return change(i.brief, i.note);
     if (/^no\b/i.test(text.trim())) { say("Kept as it was."); return chips(); }
   }
-  const r = readReply(text, plan.brief, plan.chosen.map(a => a.c.id));
+  act(readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), text);
+}
+
+function act(r, text) {
+  // Several things in one message: make the changes, answer each question, then admit what was left out.
+  if (r.asks || r.missed) {
+    const { asks = [], missed = [], ...main } = r;
+    if (main.brief) act(main, text);
+    asks.forEach(a => act(a, text));
+    if (missed.length) say(`I did not act on this part: ${missed.map(m => `“${m}”`).join(", ")}. Say it another way and I'll try again.`);
+    return;
+  }
+  if (r.ask === "approvelater") return say("Look at the changed plan first, then approve it.");
   if (r.approve) return approve();
   if (r.brief && !r.ask) {
     if (r.brief.budget < 10000) return say("That is below the cheapest creator I would suggest. What is the most you could spend?");
@@ -871,6 +1107,10 @@ function reply(text, quiet) {
     const a = plan.chosen.find(x => x.c.id === r.id);
     if (!a) return reply(`Why not creator ${r.id}?`);
     const d = doubts(a);
+    if (r.cost) {
+      const mine = a.cost / (a.views * a.posts), all = plan.chosen.map(x => x.cost / (x.views * x.posts)).sort((x, y) => x - y), rank = all.filter(x => x < mine).length + 1;
+      return say(`Creator ${r.id} costs ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, or ${each(mine)} for each likely view. That is ${rank === 1 ? "the best rate" : rank === all.length ? "the dearest rate" : `number ${rank} of ${all.length} for value`} in this plan. The price is simulated, so get a real quote. Say "drop creator ${r.id}" and I'll move the money.`);
+    }
     return say(`Creator ${r.id}: ${why(a, data)}${d.length ? " What worries me: " + d.join("; ") + "." : ""}`);
   }
   if (r.ask === "whatif") {
@@ -909,6 +1149,9 @@ function reply(text, quiet) {
     return say(`${plural(on.length, "creator")} of ${plan.chosen.length} ${on.length === 1 ? "is" : "are"} there for ${NAMES[r.topic]}, with ${rupees(on.reduce((s, a) => s + a.cost, 0))}. ` +
       `I judged it a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal${fit < 0.8 ? ", so those creators had to promise more views for the money" : ""}. Say "no ${NAMES[r.topic].split(" ")[0]}" to leave it out.`);
   }
+  if (r.ask === "newproduct") return say("Press Start over on the plan and tell me about the new product. The creators who suit it will be different, so I would not bend this plan to fit.");
+  if (r.ask === "fixedviews") return say(`I can't set views, only forecast them. ${r.id && plan.chosen.some(a => a.c.id === r.id) ? `For Creator ${r.id} I expect ${count(plan.chosen.find(a => a.c.id === r.id).views)} a post. ` : ""}To expect more in total, raise the budget, or give me a target such as "can we get 1 crore views?"`);
+  if (r.ask === "agents") return say(agents(plan).map(([n, w]) => `${n}: ${w}`).join(" "));
   if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget.`);
   if (r.ask === "summary") {
     const top = plan.chosen[0], odd = plan.chosen.filter(a => a.doubtful).length;
@@ -946,6 +1189,8 @@ function reply(text, quiet) {
     return say((odd.length ? `Check ${odd.map(a => `Creator ${a.c.id} (${doubts(a)[0]})`).join("; ")}. ` : "Nobody in this plan has a pattern I would question. ") + "I look for sudden follower jumps, lost views and unusual views per follower. I can't prove that an audience is real, so ask for their own audience report before paying.");
   }
   if (r.ask === "range") return say(`Because views really do swing that much. In my tests, the top of a creator's range was typically ${Math.round(data.test.typical_range_times)} times the bottom, and ${Math.round(data.test.inside_80 * 100)}% of posts landed inside. Say "play it safer" for steadier creators.`);
+  if (r.ask === "topics") return say(`I don't have that topic. This plan uses ${names([...new Set(plan.chosen.map(a => a.topic))])}. Tell me which of those to leave out.`);
+  if (r.ask === "rate" && r.each) return say(`For each likely view, at simulated prices: ${plan.chosen.map(a => `Creator ${a.c.id} ${each(a.cost / (a.views * a.posts))}`).join(", ")}.`);
   if (r.ask === "rate") return say(`About ${each(plan.spent / plan.total.mid)} for each expected view, at simulated prices. I stop buying above ₹${plan.brief.maxPerView} a view.`);
   if (r.ask === "when") return say("My forecasts count views about three months after a post, so judge the plan then. I have not tested how fast views arrive.");
   if (r.ask === "sales") return say("I can't predict sales, downloads or sign-ups. My data has only views. Give each creator their own link or code, and compare results per rupee after the first posts.");

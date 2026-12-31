@@ -95,21 +95,26 @@ On 836 creators from late 2024, using only the features both datasets share, the
 - All prices are simulated.
 
 ## Understanding the manager
-We asked Qwen3-4B to play twenty kinds of manager and write replies to a plan, in four sets of 60. We scored
+We asked Qwen3-4B to play thirty kinds of manager and write replies to a plan, in six sets of 60. We scored
 each set once, by our own reading, then fixed what went wrong. So each set tests the fixes from the one before.
 
-| Outcome | Set 1 | Set 2 | Set 3 | Set 4 |
-|---|---|---|---|---|
-| Answered properly | 23 | 27 | 33 | 34 |
-| Right meaning offered as a button | 6 | 5 | 13 | 11 |
-| Not followed | 10 | 11 | 7 | 6 |
-| Misread | 21 | 17 | 7 | 9 |
+| Outcome | Set 1 | Set 2 | Set 3 | Set 4 | Set 5 | Set 6 |
+|---|---|---|---|---|---|---|
+| Answered properly | 23 | 27 | 33 | 34 | 33 | 31 |
+| Right meaning offered as a button | 6 | 5 | 13 | 11 | 14 | 11 |
+| Not followed | 10 | 11 | 7 | 6 | 2 | 9 |
+| Misread | 21 | 17 | 7 | 9 | 11 | 9 |
 
-- **About one reply in seven is still misread.** In set 4, none of the misreadings changed the plan.
+- **About one reply in six is still misread, and that stopped improving after set 3.** In set 6, three of the nine
+  misreadings changed the plan. All three were requests to check something, which can no longer change it.
+- **Several requests in one message:** we also asked for 24 messages holding two requests each. The model often
+  wrote only one, and the planner handled 21 of the 24. In an earlier batch of 23, nearly all asking for a price per
+  creator, it acted on none in full. It now treats such a price as a ceiling on each creator.
+- **Hinglish is checked only on our own sentences.** The language model could not write usable Hinglish.
 - The page says what it changed, a question never changes the plan, a budget change of more than threefold
   is confirmed first, and every change can be undone.
 - The replies come from one language model, so real managers may word things differently.
-- All 240 replies and scores are in `pipeline/replies/unseen.json`. `tests/` holds the cases that must keep working.
+- All 384 scored replies and scores are in `pipeline/replies/unseen.json`. `tests/` holds the cases that must keep working.
 
-With each set, the model also wrote goals. Of 28 for new Indian startups in the last set, the planner matched 18
+With each set, the model also wrote goals. Of 28 for new Indian startups in set 4, the planner matched 18
 to a fitting topic, misplaced 1 and asked one question about the other 9.

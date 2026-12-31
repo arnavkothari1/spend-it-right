@@ -22,7 +22,7 @@ def main():
     page = (APP / "index.html").read_text(encoding="utf-8")
     css = (APP / "style.css").read_text(encoding="utf-8")
     data = (APP / "creators.json").read_text(encoding="utf-8").replace("<", "\\u003c")
-    code = "\n".join(as_function(n) for n in ("engine", "reader", "understand", "app"))
+    code = "\n".join(as_function(n) for n in ("engine", "hinglish", "reader", "understand", "app"))
     fetch = 'fetch("creators.json").then(r => r.json())'
     assert fetch in code
     code = code.replace(fetch, 'Promise.resolve(JSON.parse(document.getElementById("creators").textContent))')

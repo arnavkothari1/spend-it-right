@@ -3,6 +3,8 @@
 ## From sentence to plan
 1. **Goal reader** (`app/reader.js`) turns the manager's words into a brief: budget, topics,
    language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing.
+   A message is cut where a new request begins, so each part is carried out. Whatever was not acted on is
+   named. Common Hinglish is first put into plain English (`app/hinglish.js`).
    When the rules can't place a sentence, a **second reader** (`app/understand.js`) turns it into numbers
    with a small open language model and picks the likeliest meanings with two classifiers we trained.
    It runs in the browser. It answers a question it is sure of, saying how it took it, and otherwise
@@ -34,7 +36,8 @@ change is answered at once, and the prototype needs no server or key.
 | Good forecast, auditor doubts | Value is cut, one post at most, 10% of the budget at most |
 | Good forecast, cooling topic | One post, not two |
 
-Neither is a ban, and the plan page names each case.
+Neither is a ban, and the plan page names each case. The page also plans again without each agent in turn and
+says what that agent changed, judged by our own forecast.
 
 ## Assumptions, not findings
 All prices. A second post is worth 75% of the first. How well topics fit products. Audience

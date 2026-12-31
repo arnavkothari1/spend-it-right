@@ -967,5 +967,587 @@
    "reply": "Use more relevant creators for college audience.",
    "result": "offered"
   }
+ ],
+ "fifth set, after fixing the fourth": [
+  {
+   "reply": "Increase payment to Rs 1,20,000 per creator for better reach.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change topic to focus on sun protection for daily use.",
+   "result": "offered"
+  },
+  {
+   "reply": "Raise expected views to 500k for each post.",
+   "result": "misread"
+  },
+  {
+   "reply": "Add more creators for wider audience coverage.",
+   "result": "answered"
+  },
+  {
+   "reply": "Reduce total budget to Rs 8,00,000 to save costs.",
+   "result": "answered"
+  },
+  {
+   "reply": "Specify target college campuses in major cities.",
+   "result": "offered"
+  },
+  {
+   "reply": "Adjust payment to Rs 1,10,000 per creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a call-to-action in all posts.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add a tracking link for performance measurement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change payment structure to tiered based on engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a discount code for purchases.",
+   "result": "offered"
+  },
+  {
+   "reply": "Renegotiate with creators for better deal.",
+   "result": "answered"
+  },
+  {
+   "reply": "Review the total payment – seems high for 10 creators.",
+   "result": "misread"
+  },
+  {
+   "reply": "Check if views and reach are realistic for college students.",
+   "result": "offered"
+  },
+  {
+   "reply": "Why choose these specific creators? Provide more details.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the budget to match the expected engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Need clearer metrics for success in this campaign.",
+   "result": "offered"
+  },
+  {
+   "reply": "What’s the ROI target for this marketing spend?",
+   "result": "answered"
+  },
+  {
+   "reply": "Reduce the number of creators to better track results.",
+   "result": "misread"
+  },
+  {
+   "reply": "Ensure the topics align with sunscreen usage among students.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add a contingency plan for underperformance.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Verify the likely range of views for each creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Focus on influencers with existing relevance to college audiences.",
+   "result": "offered"
+  },
+  {
+   "reply": "Update the payment structure to reflect performance-based metrics.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the payment to Rs 9,90,000 per creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change Creator 0567’s topic to skincare tips.",
+   "result": "answered"
+  },
+  {
+   "reply": "Increase views for Creator 0110 to 1.5 million.",
+   "result": "misread"
+  },
+  {
+   "reply": "Reduce payment for Creator 0345 to Rs 90,000.",
+   "result": "answered"
+  },
+  {
+   "reply": "Switch Creator 0789’s focus to beach activities.",
+   "result": "misread"
+  },
+  {
+   "reply": "Add a call-to-action in all creator posts.",
+   "result": "answered"
+  },
+  {
+   "reply": "Replace Creator 0678 with a fitness influencer.",
+   "result": "answered"
+  },
+  {
+   "reply": "Raise Creator 0234’s payment to Rs 1,05,000.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change Creator 0456’s post to college life tips.",
+   "result": "misread"
+  },
+  {
+   "reply": "Include a discount code in all promotions.",
+   "result": "offered"
+  },
+  {
+   "reply": "Make Creator 0910 focus on sun protection myths.",
+   "result": "misread"
+  },
+  {
+   "reply": "Remove Creator 0890 from the list entirely.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the payment to match the views.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why are the creators named 0110 and 0567?",
+   "result": "misread"
+  },
+  {
+   "reply": "Change the sunscreen promotion to snacks.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Raise the payment for Creator 0567.",
+   "result": "answered"
+  },
+  {
+   "reply": "What if the views are too low?",
+   "result": "offered"
+  },
+  {
+   "reply": "Cut the budget for Creator 0110.",
+   "result": "misread"
+  },
+  {
+   "reply": "Swap Creator 0110 with a new one.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add more creators to the list.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why not use a different platform?",
+   "result": "answered"
+  },
+  {
+   "reply": "Make the topics more engaging.",
+   "result": "offered"
+  },
+  {
+   "reply": "Lower the payment for all creators.",
+   "result": "answered"
+  },
+  {
+   "reply": "Focus on college students only.",
+   "result": "offered"
+  },
+  {
+   "reply": "Use more targeted creators for college audiences.",
+   "result": "offered"
+  },
+  {
+   "reply": "Raise payment amounts for better reach.",
+   "result": "misread"
+  },
+  {
+   "reply": "Check if creators are genuine for college students.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add a contract clause for post-promotion results.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a tracking tool in the campaign.",
+   "result": "answered"
+  },
+  {
+   "reply": "Replace some creators with higher engagement ones.",
+   "result": "offered"
+  },
+  {
+   "reply": "Set clear performance metrics for each creator.",
+   "result": "offered"
+  },
+  {
+   "reply": "Ask for proof of views and engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Limit payment to top 5 creators for better impact.",
+   "result": "misread"
+  },
+  {
+   "reply": "Offer bonuses for meeting view targets.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include a disclaimer in all promotional content.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change payment method to ensure transparency.",
+   "result": "answered"
+  }
+ ],
+ "sixth set, after fixing the fifth": [
+  {
+   "reply": "Focus on sunscreen, not dairy.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change payment to match product.",
+   "result": "answered"
+  },
+  {
+   "reply": "Cut creators to 5.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust topics to college life.",
+   "result": "offered"
+  },
+  {
+   "reply": "Lower budget to Rs 8,00,000.",
+   "result": "answered"
+  },
+  {
+   "reply": "Use more relatable creators.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Add student discounts in video.",
+   "result": "offered"
+  },
+  {
+   "reply": "Include UV protection info.",
+   "result": "offered"
+  },
+  {
+   "reply": "Shift to YouTube Shorts.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Remove non-related creators.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add college campus locations.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Renegotiate with top creators.",
+   "result": "answered"
+  },
+  {
+   "reply": "Pay more for better reach.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change the payment to Rs 1,000,000.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add more creators for wider coverage.",
+   "result": "answered"
+  },
+  {
+   "reply": "Use trending topics for higher engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include college campus locations in videos.",
+   "result": "answered"
+  },
+  {
+   "reply": "Increase expected views for each creator.",
+   "result": "answered"
+  },
+  {
+   "reply": "Focus on student influencers only.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add a call to action in each video.",
+   "result": "answered"
+  },
+  {
+   "reply": "Use hashtags like #SunscreenForStudents.",
+   "result": "offered"
+  },
+  {
+   "reply": "Include a discount code in the promotion.",
+   "result": "misread"
+  },
+  {
+   "reply": "Check if creators can film on campus.",
+   "result": "misread"
+  },
+  {
+   "reply": "Adjust payment to match competitor rates.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the payment to match the expected views for Creator 0567.",
+   "result": "answered"
+  },
+  {
+   "reply": "Check if the total cost of Rs 9,90,000 is within budget.",
+   "result": "misread"
+  },
+  {
+   "reply": "Increase the payment for Creator 0110 to reflect higher expected views.",
+   "result": "misread"
+  },
+  {
+   "reply": "Replace Creator 0567 with someone who targets college students more.",
+   "result": "answered"
+  },
+  {
+   "reply": "Lower the payment for Creator 0345 as views are lower than expected.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why is Creator 0110 listed with only 50k views?",
+   "result": "misread"
+  },
+  {
+   "reply": "Change the topic for Creator 0789 to focus on sun protection.",
+   "result": "answered"
+  },
+  {
+   "reply": "What’s the cost per view for each creator?",
+   "result": "misread"
+  },
+  {
+   "reply": "Increase the payment for Creator 0901 to match their high engagement.",
+   "result": "answered"
+  },
+  {
+   "reply": "Remove Creator 0234 as they don’t align with the target audience.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why is Creator 0678’s view range so low?",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust the payment for Creator 0456 to match their 100k view target.",
+   "result": "answered"
+  },
+  {
+   "reply": "Use higher payment amounts for creators with larger followings.",
+   "result": "answered"
+  },
+  {
+   "reply": "Adjust payment to reflect creator engagement and relevance.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include specific metrics for view counts and engagement goals.",
+   "result": "answered"
+  },
+  {
+   "reply": "Clarify the target audience as college students in India.",
+   "result": "answered"
+  },
+  {
+   "reply": "Specify the type of content: educational, reviews, or testimonials.",
+   "result": "misread"
+  },
+  {
+   "reply": "Limit creators to those with proven track record in skincare.",
+   "result": "misread"
+  },
+  {
+   "reply": "Set a minimum view target per creator to ensure reach.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Include a clause for content approval before posting.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add a compliance check for all promoted content.",
+   "result": "offered"
+  },
+  {
+   "reply": "Request a detailed timeline for content creation and posting.",
+   "result": "misread"
+  },
+  {
+   "reply": "Ensure all posts align with brand values and safety standards.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Revisit the budget to better match creator influence and reach.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Adjust payment to match view targets for consistency.",
+   "result": "answered"
+  },
+  {
+   "reply": "Check if creator names are unique and relevant.",
+   "result": "offered"
+  },
+  {
+   "reply": "Increase budget for higher view counts.",
+   "result": "answered"
+  },
+  {
+   "reply": "Ensure topics align with college student lifestyles.",
+   "result": "answered"
+  },
+  {
+   "reply": "Verify payment per creator is fair.",
+   "result": "offered"
+  },
+  {
+   "reply": "Add more creators for better reach.",
+   "result": "answered"
+  },
+  {
+   "reply": "Clarify if views are estimated or guaranteed.",
+   "result": "offered"
+  },
+  {
+   "reply": "Make sure content is suitable for college audience.",
+   "result": "offered"
+  },
+  {
+   "reply": "Review creator profiles for relevance.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Adjust payment to reflect creator popularity.",
+   "result": "answered"
+  },
+  {
+   "reply": "Include more specific post formats for sunscreen.",
+   "result": "answered"
+  },
+  {
+   "reply": "Update view targets to be realistic.",
+   "result": "answered"
+  }
+ ],
+ "sixth set, messages asked to hold two requests": [
+  {
+   "reply": "Need more creators? Can we adjust the budget to Rs 10.5 lakh?",
+   "result": "answered"
+  },
+  {
+   "reply": "Remove Creator 0567, add Creator 2345.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the total budget to Rs 9.5 lakh.",
+   "result": "answered"
+  },
+  {
+   "reply": "Avoid the \"sun protection\" topic.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Use Hindi in all posts.",
+   "result": "answered"
+  },
+  {
+   "reply": "Reduce risk by choosing safer creators.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why was Creator 0110 selected?",
+   "result": "answered"
+  },
+  {
+   "reply": "Can we switch to English only?",
+   "result": "answered"
+  },
+  {
+   "reply": "Add Creator 1234, remove Creator 1915.",
+   "result": "answered"
+  },
+  {
+   "reply": "Increase views by focusing on trends.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the \"beach\" topic to \"sport.",
+   "result": "answered"
+  },
+  {
+   "reply": "Can we lower the budget to Rs 9.2 lakh?",
+   "result": "answered"
+  },
+  {
+   "reply": "Avoid the \"skincare\" topic.",
+   "result": "answered"
+  },
+  {
+   "reply": "Add Creator 0789, remove Creator 0567.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the budget to Rs 10.2 lakh.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why was Creator 1915 chosen?",
+   "result": "answered"
+  },
+  {
+   "reply": "Use a mix of Hindi and English.",
+   "result": "answered"
+  },
+  {
+   "reply": "Can we adjust the payment per creator?",
+   "result": "misread"
+  },
+  {
+   "reply": "Add Creator 0345, remove Creator 0110.",
+   "result": "answered"
+  },
+  {
+   "reply": "Change the \"sunscreen\" topic to \"skin care.",
+   "result": "answered"
+  },
+  {
+   "reply": "Can we reduce the number of creators?",
+   "result": "answered"
+  },
+  {
+   "reply": "Avoid the \"college life\" topic.",
+   "result": "not followed"
+  },
+  {
+   "reply": "Change the budget to Rs 9.8 lakh.",
+   "result": "answered"
+  },
+  {
+   "reply": "Why was Creator 0345 picked?",
+   "result": "answered"
+  }
  ]
 }

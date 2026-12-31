@@ -111,6 +111,8 @@ function single(text, brief, order) {
   const r = understood(text, brief, order);
   // A question never changes the plan by itself: show what would happen, and let the manager choose.
   // So does a change that moves the budget more than threefold: it is likelier to be a misreading.
+  // Asking me to check something is not an instruction to change it. Leave it to the second reader.
+  if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
   if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
@@ -206,7 +208,8 @@ function understood(text, brief, order) {
   const what = t.match(/^(?:and )?what (?:if|would happen if|happens if|about if)\b(.*)/);
   if (/\b(flops?|fails?|bombs?|underperforms?|does badly|doesn't work)\b/.test(t)) return { ask: "flop", id: ids[0] || order[0] };
   const goal = amounts(list(t));
-  if (goal && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
+  if (/^why\b/.test(t) && ids.length && /\bviews\b/.test(t)) return { ask: "why", id: ids[0] };
+  if (goal && !/payment|\bpay\b|\bfee\b/.test(t) && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
   if (/trend|cooling|growing|popular(?!ity| (among|with|creators?|names?|channels?|ones?|influencers?))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
@@ -232,7 +235,13 @@ function understood(text, brief, order) {
   }
   if (/\bnamed\b|\bnames? (like|such)|numbers? instead of names?/.test(t)) return { ask: "names" };
   if (/^(please )?(change|switch|move|pivot)\b.*\b(product|promotion|campaign|launch)\b.*\b(to|from)\b/.test(t) && !/topic/.test(t) && !money(t)) return { ask: "newproduct" };
-  if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
+  if (/discount|coupon|promo code|referral/.test(t)) return { ask: "track" };
+  if (/track record|\bproven\b/.test(t) && !/^(is|are|do|does|have|has|what|which|who)\b/.test(t)) { b.care = "safe"; return { brief: b, note: ["favoured steadier creators"] }; }
+  if (/(timeline|schedule|calendar)\b.*\b(content|post(s|ing)?|creation|upload)|\bshorts\b/.test(t)) return { ask: "content" };
+  if (!ids.length && /\b(cost|price|pay|paid)\b.*\bper view\b.*\b(each|every|per creator|by creator)/.test(t)) return { ask: "rate", each: true };
+  if (!ids.length && !money(t) && /\b(adjust|change|set|alter)\b.*\bpayments?\b.*\b(per|each) creator/.test(t)) return { ask: "prices" };
+  if (!ids.length && /\b(avoid|no|drop|remove|skip|exclude)\b.*\btopic\b/.test(t) && !topicsIn(t).length) return { ask: "topics" };
+  if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && !/payment|\bpay\b|\bfee\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
   if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend)/.test(t)) return { ask: "why", id: ids[0], cost: true };
   if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
   if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
@@ -306,7 +315,7 @@ function understood(text, brief, order) {
       b.must = b.must.filter(i => !ids.includes(i)); notes.push(`left out Creator ${ids.join(", ")}`);
       const wanted = /\b(replace|swap|change|switch)\b.*\b(with|for|to)\b/.test(t) ? topicsIn(t.split(/\b(?:with|for|to)\b/).slice(1).join(" ")) : [];
       if (wanted.length) { wanted.forEach(k => { b.topics[k] = 1; b.avoid = b.avoid.filter(x => x !== k); }); notes.push(`favoured ${wanted.join(" and ")}`); }
-    } else if (/add|include|keep|want|use|back|insist|must/.test(t)) {
+    } else if (/add|include|keep|want|use|back|insist|must|make sure|ensure/.test(t)) {
       ids.forEach(i => { if (!b.must.includes(i)) b.must.push(i); });
       b.without = b.without.filter(i => !ids.includes(i)); notes.push(`made sure Creator ${ids.join(", ")} is in`);
     }
