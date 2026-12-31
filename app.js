@@ -85,6 +85,10 @@ function gaveUp(p) {
   }
   const next = p.missed.find(a => !a.doubtful && a !== f && options(a, p.brief).length);
   if (next) out.push(`Next in line: Creator ${next.c.id}, ${rupees(next.c.price)} a post for about ${count(next.views)} views.`);
+  if (p.chosen.length === p.brief.maxCreators && p.brief.maxCreators <= 20) {
+    const more = makePlan(data, { ...p.brief, maxCreators: p.brief.maxCreators * 2 });
+    if (more.total.mid > p.total.mid * 1.1) out.push(`I stopped at ${p.brief.maxCreators} creators, because each one takes work to manage. With ${more.chosen.length}, the same budget should bring about ${count(more.total.mid)} views. Say "up to ${more.chosen.length} creators" if you can handle that many.`);
+  }
   if (p.left >= 25000) out.push(`${rupees(p.left)} is unspent. The remaining options cost more than ₹${p.brief.maxPerView} for each expected view or broke the limits you set. Say "spend it all" to override me.`);
   return out;
 }
@@ -321,6 +325,8 @@ function act(r, text) {
     return say((odd.length ? `Check ${odd.map(a => `Creator ${a.c.id} (${doubts(a)[0]})`).join("; ")}. ` : "Nobody in this plan has a pattern I would question. ") + "I look for sudden follower jumps, lost views and unusual views per follower. I can't prove that an audience is real, so ask for their own audience report before paying.");
   }
   if (r.ask === "range") return say(`Because views really do swing that much. In my tests, the top of a creator's range was typically ${Math.round(data.test.typical_range_times)} times the bottom, and ${Math.round(data.test.inside_80 * 100)}% of posts landed inside. Say "play it safer" for steadier creators.`);
+  if (r.ask === "topics") return say(`I don't have that topic. This plan uses ${names([...new Set(plan.chosen.map(a => a.topic))])}. Tell me which of those to leave out.`);
+  if (r.ask === "rate" && r.each) return say(`For each likely view, at simulated prices: ${plan.chosen.map(a => `Creator ${a.c.id} ${each(a.cost / (a.views * a.posts))}`).join(", ")}.`);
   if (r.ask === "rate") return say(`About ${each(plan.spent / plan.total.mid)} for each expected view, at simulated prices. I stop buying above ₹${plan.brief.maxPerView} a view.`);
   if (r.ask === "when") return say("My forecasts count views about three months after a post, so judge the plan then. I have not tested how fast views arrive.");
   if (r.ask === "sales") return say("I can't predict sales, downloads or sign-ups. My data has only views. Give each creator their own link or code, and compare results per rupee after the first posts.");
