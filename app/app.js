@@ -43,11 +43,12 @@ function rangeBar(a, max) {
 function pickCard(a, max) {
   const d = doubts(a);
   return el("section", { className: "pick", id: "c" + a.c.id },
-    el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") })),
+    el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
+      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? "Kept small: unusual numbers" : "Kept to one: topic cooling" }) : null),
     el("div", {},
       el("h3", { textContent: `Creator ${a.c.id}` }),
       el("span", { className: "small", textContent: `${count(a.c.followers)} followers. ${langName[a.c.lang] || "Titles in " + a.c.lang[0].toUpperCase() + a.c.lang.slice(1)}.` }),
-      el("p", { textContent: (a.insisted ? "You asked for this creator. " : "") + why(a, data) }),
+      el("p", { textContent: (a.insisted ? "You asked for this creator. " : "") + why(a, data, true) }),
       rangeBar(a, max),
       el("span", { className: "small", textContent: `Likely between ${count(10 ** a.lo)} and ${count(10 ** a.hi)} views a post` }),
       d.length ? el("p", { className: a.c.check.length ? "check" : "small", textContent: (a.c.check.length ? "Check before paying: " : "Less sure because ") + d.join("; ") + "." }) : null));
@@ -105,7 +106,7 @@ function draw(note) {
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
     const strip = el("div", { className: "strip" });
     p.chosen.forEach(a => {
-      const s = el("a", { href: "#c" + a.c.id, title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
+      const s = el("a", { href: "#c" + a.c.id, onclick: () => { const r = $("#rest"); if (r?.querySelector("#c" + a.c.id)) r.open = true; }, title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
       s.setAttribute("aria-label", `Creator ${a.c.id}, ${rupees(a.cost)}`); s.style.flex = `${a.cost} 1 0`; strip.append(s);
     });
     if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
@@ -113,7 +114,11 @@ function draw(note) {
     const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
     kids.push(el("h2", { textContent: "Whom to pay, and why" }),
       el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
-      ...p.chosen.map(a => pickCard(a, max)));
+      ...p.chosen.slice(0, p.chosen.length > 6 ? 5 : 6).map(a => pickCard(a, max)));
+    if (p.chosen.length > 6) {
+      const small = p.chosen.slice(5);
+      kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
+    }
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
     kids.push(el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
       el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
@@ -121,9 +126,15 @@ function draw(note) {
     if (approved) kids.push(el("div", { className: "done", role: "status" }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next: get real quotes, then check the flagged creators." }),
       el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() })));
-    else kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
+    else {
+      // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
+      const brief = { ...p.brief, budget: Math.round(p.brief.budget * 0.3 / 5000) * 5000 }, first = brief.budget >= 100000 && !p.brief.must.length ? makePlan(data, brief) : null;
+      if (first?.chosen.length) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} should bring about ${count(first.total.mid)} views. `,
+        el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(brief, ["cut the plan to a first round"]) })));
+      kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
       el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() })));
+    }
   }
   if (!p.chosen.length && history.length) kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Undo last change", onclick: undo })));
   memo.replaceChildren(...kids.filter(Boolean));
@@ -358,3 +369,4 @@ document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click"
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
 if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500));
+addEventListener("beforeprint", () => { const r = $("#rest"); if (r) r.open = true; });

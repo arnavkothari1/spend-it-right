@@ -171,13 +171,13 @@ export function versus(a) {
   return "about their usual";
 }
 
-export function why(a, data) {
+export function why(a, data, short) {
   const topic = NAMES[a.topic], s = [];
   s.push(`I expect ${count(a.views)} views from a ${KIND[a.topic] || topic} post, ${versus(a)}.`);
   s.push(a.share >= 0.6 ? `Most of their recent posts are about ${topic}.`
                         : `About ${Math.round(a.share * 100)}% of their recent posts are about ${topic}.`);
   if (a.trend === "growing") s.push(`That topic has been rising. I count on only ${Math.round(data.trend_kept * 100)}% of the rise lasting, because that is what lasted in my tests.`);
-  if (a.trend === "cooling") s.push("That topic has been cooling, so I kept this to one post.");
+  if (a.trend === "cooling" && !short) s.push("That topic has been cooling, so I kept this to one post.");
   return s.join(" ");
 }
 

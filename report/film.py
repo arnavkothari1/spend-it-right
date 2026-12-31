@@ -1,12 +1,19 @@
-"""Film the two-minute walkthrough: a scripted run of the real app, with captions and no sound."""
+"""Film the two-minute walkthrough: a scripted run of the real app, with captions and a computer voice.
+
+The voice is Kokoro-82M (Apache 2.0). Put kokoro-v1.0.int8.onnx and voices-v1.0.bin from
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0 in data/voice/.
+"""
 import subprocess
 import time
 from pathlib import Path
 
+import numpy as np
+import soundfile
+from kokoro_onnx import Kokoro
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
-FPS = 30
+FPS, RATE, VOICE = 30, 24000, "bf_emma"
 STAGE = """<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;background:#e9eef0;font-family:Inter,sans-serif}
 iframe{border:0;width:1280px;height:632px;display:block}#cap{height:88px;background:#13242b;color:#fff;display:grid;place-items:center;font-size:25px;text-align:center;padding:0 60px;line-height:1.3}
 #card{position:absolute;inset:0;background:#0b5d6b;color:#fff;display:grid;align-content:center;gap:22px;padding:0 150px}#card h1{font:400 58px/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0}
@@ -20,10 +27,12 @@ def main():
     server = subprocess.Popen(["python3", "-m", "http.server", "8125", "-d", str(HERE.parent)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     out = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
-                            "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(HERE / "video.mp4")],
+                            "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(www / "silent.mp4")],
                            stdin=subprocess.PIPE)
     time.sleep(1)
-    frames = 0
+    frames, free_at, lines = 0, 0, []                    # free_at: the frame where the voice has finished
+    voices = HERE.parent / "data/voice"
+    talker = Kokoro(str(voices / "kokoro-v1.0.int8.onnx"), str(voices / "voices-v1.0.bin"))
     with sync_playwright() as p:
         g = p.chromium.launch(executable_path="/usr/bin/google-chrome").new_page(
             viewport={"width": 1280, "height": 720}, device_scale_factor=1.5, reduced_motion="reduce")
@@ -40,12 +49,24 @@ def main():
                 out.stdin.write(shot)
                 frames += 1
 
-        def say(text):
+        def speak(text):
+            """Start a line once the last one has finished."""
+            nonlocal free_at
+            if frames < free_at:
+                hold((free_at - frames) / FPS)
+            sound, rate = talker.create(text, voice=VOICE, speed=1.0, lang="en-gb")
+            assert rate == RATE
+            lines.append((frames, sound))
+            free_at = frames + round((len(sound) / RATE + 0.35) * FPS)
+
+        def say(text, spoken=None):
+            speak(spoken or text)
             g.evaluate("t=>{cap.textContent=t;card.hidden=true}", text)
 
-        def card(title, body, seconds):
+        def card(title, body, seconds, spoken):
+            speak(spoken)
             g.evaluate("([t,b])=>{card.hidden=false;card.innerHTML=`<h1>${t}</h1>`+b.map(x=>`<p>${x}</p>`).join('')}", [title, body])
-            hold(seconds)
+            hold(max(seconds, (free_at - frames) / FPS))
 
         def write(box, text):
             for i in range(1, len(text) + 1):
@@ -110,6 +131,13 @@ def main():
                                           "A smaller second dataset did not confirm the 8% gain, and our report says so.", "Creators are anonymous. Prices are simulated. Data: YouNiverse, 2019."], 13)
         out.stdin.close()
         out.wait()
+    track = np.zeros(round((frames / FPS + 1) * RATE), "float32")
+    for start, sound in lines:
+        i = round(start / FPS * RATE)
+        track[i:i + len(sound)] += sound[:len(track) - i]
+    soundfile.write(www / "voice.wav", track, RATE)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(www / "silent.mp4"), "-i", str(www / "voice.wav"), "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "128k", "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "44100", "-shortest", "-movflags", "+faststart", str(HERE / "video.mp4")], check=True)
     server.kill()
     print(f"{frames / FPS:.0f} seconds")
 
