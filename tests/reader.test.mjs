@@ -101,3 +101,24 @@ test("changing the number of creators or swapping one is understood", () => {
   assert.equal(say("Adjust the payment to match the expected views.").ask, "prices");
   assert.equal(readGoal("our AI-powered personal finance app, 5 lakh").topics.money > 0, true);
 });
+
+test("several requests in one message are all carried out", () => {
+  const r = say("Cut the budget to 6 lakh, drop 0110, and why is 0567 so costly?");
+  assert.equal(r.brief.budget, 6e5); assert.deepEqual(r.brief.without, ["0110"]);
+  assert.deepEqual(r.asks, [{ ask: "why", id: "0567", cost: true }]);
+  const s = say("Swap 0110 for 0567");
+  assert.deepEqual([s.brief.without, s.brief.must], [["0110"], ["0567"]]);
+  assert.equal(say("What if we cut to 6 lakh and drop 0110?").ask, "whatif");
+  assert.deepEqual(say("Looks good but drop 0110").asks, [{ ask: "approvelater" }]);
+});
+
+test("what was not acted on is admitted", () => {
+  assert.deepEqual(say("Cut the budget to 8 lakh and make the posts rhyme").missed, ["make the posts rhyme"]);
+});
+
+test("Hinglish reads like the English it means", () => {
+  for (const [hi, en] of [["0110 hata do", "drop 0110"], ["budget 6 lakh kar do", "make the budget 6 lakh"], ["comedy mat rakho", "no comedy"], ["sirf hindi creators chahiye", "only hindi"],
+    ["kitne views aayenge", "how many views in total"], ["kya ye creators asli hain", "are they fake"], ["0110 ki jagah 0567 lo", "replace 0110 with 0567"]])
+    assert.deepEqual(say(hi), say(en), hi);
+  assert.equal(readGoal("ladkiyon ke liye kapde, 5 lakh").topics.fashion, 1);
+});
