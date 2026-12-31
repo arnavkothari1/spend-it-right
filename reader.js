@@ -1,3 +1,4 @@
+import { english, englishWords, isHinglish } from "./hinglish.js";
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
 // Each entry: words at the start of which a match counts, then how well each topic suits buyers (a judgement).
 const PRODUCTS = [
@@ -64,7 +65,7 @@ export function money(text) {
   const t = list(text.toLowerCase()).replace(new RegExp(CROWD, "g"), " ");
   const m = t.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|m\b)/);
   if (m) return size(m[1], m[2]);
-  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|use|be|pay)\s*(\d{4,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
+  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|be|pay)\s*(\d{4,})/) || t.match(/\buse\s*(\d{5,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
   return p ? +p[1] : null;
 }
 
@@ -72,7 +73,7 @@ const topicsIn = t => Object.keys(TOPIC_WORDS).filter(k => TOPIC_WORDS[k].test(t
 const langsIn = t => [...new Set([...LANGS.filter(l => new RegExp(`\\b${l}\\b`).test(t)), ...REGIONS.flatMap(([rx, ls]) => rx.test(t) ? ls : [])])];
 
 export function readGoal(text) {
-  const t = text.toLowerCase(), topics = {}, avoid = new Set(), who = [];
+  const t = isHinglish(text) ? englishWords(text) : text.toLowerCase(), topics = {}, avoid = new Set(), who = [];
   const [main, ...no] = t.split(/\b(?:avoid(?:ing)?|but not|except|no )\b/);
   const add = (o, k = 1) => { for (const [n, w] of Object.entries(o)) topics[n] = Math.max(topics[n] || 0, w * k); };
   let product = false;
@@ -105,7 +106,7 @@ export function question(b) {
 
 // Read a push-back. Returns { brief, note } for a change, { ask } for a question, or { unclear }.
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
-export function readReply(text, brief, order = []) {
+function single(text, brief, order) {
   const r = understood(text, brief, order);
   // A question never changes the plan by itself: show what would happen, and let the manager choose.
   // So does a change that moves the budget more than threefold: it is likelier to be a misreading.
@@ -116,14 +117,83 @@ export function readReply(text, brief, order = []) {
   return r;
 }
 // "Not 9.9 lakh" and "we can't afford 9.9 lakh" name a figure to leave behind, not one to use.
-const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{3,})/gi;
+const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{4,})/gi;
+const idsIn = (t, order) => {
+  const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
+  for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
+  // A bare number like 1085 is a creator when it follows a verb used for creators. No budget is that small.
+  for (const m of t.matchAll(/\b(?:add|drop|keep|include|remove|swap|replace|with|for|use|instead of|about|not|why)\s+([1-9]\d{3})\b(?!,?\d|\s*(?:to|rs|rupees|more|extra|each|per|for|views|followers|subscribers|people|k\b|lakh))|^([1-9]\d{3}) (?:ki|ko|kyun?|hata)\b/g)) {
+    const id = m[1] || m[2]; if (!/^20[12]\d$/.test(id) && !ids.includes(id)) ids.push(id);
+  }
+  return ids.sort((a, b) => t.indexOf(a) - t.indexOf(b));
+};
+const plain = (text, brief, order) => isHinglish(text) ? english(text, brief.budget, t => {
+  const views = amounts(list(t)), amount = views && /views/.test(views[0]) ? size(views[1], views[2]) : money(t);
+  return { ids: idsIn(t, order), topics: topicsIn(t.replace(/\bmoney\b/g, "")), langs: langsIn(t), amount, rupees: amount };
+}) : text;
+
+// One message can ask for several things. Cut it where a new instruction or question begins; anything else stays with
+// the words before it, so "0110 and 0567" and "Hindi and Tamil" are never pulled apart.
+const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:drop|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
+function clauses(text) {
+  const out = [];
+  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|but|then|while|plus|aur|lekin)\s+/i)) {
+    const c = raw.trim();
+    if (!c) continue;
+    if (out.length && !STARTS.test(c) && !isHinglish(c)) out[out.length - 1] += `, ${c}`; else out.push(c);
+  }
+  return out;
+}
+
+// What the message named that the change left untouched. The page admits it instead of saying only "Done".
+function overlooked(text, before, after, order) {
+  const t = text.toLowerCase(), out = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of idsIn(t, order)) if (!after.without.includes(id) && !after.must.includes(id)) out.push(`Creator ${id}`);
+  for (const k of topicsIn(t.replace(/\bmoney\b/g, ""))) if (before.topics[k] === after.topics[k] && !(after.topics[k] >= 0.8) && !after.avoid.includes(k)) out.push(k);
+  if (same(before.languages, after.languages)) out.push(...langsIn(t).filter(l => !after.languages.includes(l)).map(l => l[0].toUpperCase() + l.slice(1)));
+  if (money(text.replace(OLD, " ")) && before.budget === after.budget && money(text) !== after.budget) out.push("the amount of money");
+  return out;
+}
+
+// Returns one reading, as before, or for a message with several parts:
+// { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
+export function readReply(text, brief, order = []) {
+  text = text.replace(/[’‘]/g, "'");
+  const parts = clauses(text), finish = r => {
+    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked(text, brief, r.brief, order).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
+    return r;
+  };
+  if (parts.length > 1) {
+    const wondering = /^(?:and |so )?what (?:if|about if|happens if)\b/i.test(text);
+    let now = brief, ask = false; const note = [], asks = [], missed = [];
+    parts.forEach((c, i) => {
+      const r = single(plain(wondering && i ? c.replace(/^(?:i|we) /i, "") : c, now, order), now, order);
+      if (r.brief && !(r.ask && r.ask !== "whatif")) { now = r.brief; ask ||= r.ask === "whatif"; note.push(...r.note); }
+      else if (r.ask && r.ask !== "thanks") asks.push(r);
+      else if (r.approve) asks.push({ ask: "approvelater" });
+      else if (r.unclear) missed.push(c);
+    });
+    const did = note.length > 0, kinds = asks.filter(a => a.ask !== "approvelater");
+    if (did && (note.length > 1 || kinds.length || missed.length || asks.length)) {
+      const times = now.budget / brief.budget;
+      if (now.budget < 10000) return { ask: "howmuch" };
+      const r = { brief: now, note: [...new Set(note)] };
+      if (ask || times < 1 / 3 || times > 3) r.ask = "whatif";
+      if (asks.length) r.asks = asks;
+      if (missed.length) r.missed = missed;
+      return finish(r);
+    }
+    if (!did && new Set(kinds.map(a => JSON.stringify(a))).size > 1) return { asks: kinds.slice(0, 3) };
+  }
+  return finish(single(plain(text, brief, order), brief, order));
+}
+
 function understood(text, brief, order) {
   const all = money(text);
   text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
   if (!/creator|#\s*\d|\b\d{4}\b/i.test(text.replace(/\d+ creators/gi, "")) && (all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
   const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
-  const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
-  for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
+  const ids = idsIn(t, order);
   const spot = t.replace(/who('s| is)( the)? (cheapest|biggest|smallest)$/, "the $3 one").match(/\b(first|top|biggest|most expensive|costliest|second|third|fourth|fifth|last|cheapest|smallest)\b(?: \w+)? (one|creator|pick|name|person|guy)\b/);
   if (!ids.length && spot && order.length) {
     const i = { second: 1, third: 2, fourth: 3, fifth: 4, last: order.length - 1, cheapest: order.length - 1, smallest: order.length - 1 }[spot[1]] ?? 0;
@@ -140,7 +210,8 @@ function understood(text, brief, order) {
   if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not (this|that|them|him|her|someone|the|creator|#|\d{4})\b|^why not\W*$|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
-  if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0] };
+  if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0], ...(/cost|expensive|pric|dear|so (much|high)|(pay|paid|money|fee)/.test(t) && { cost: true }) };
+  if (/\bagents?\b|trend scout|auditor|influencer intel/.test(t)) return { ask: "agents" };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
@@ -196,10 +267,17 @@ function understood(text, brief, order) {
   if (ids.length && /should (focus|include|mention|say|show|talk|be about)|(change|switch) .*\btopic\b|\b(content|script)\b/.test(t)) return { ask: "content" };
   if (ids.length && /audience|viewers|followers are/.test(t) && !/remove|drop|replace/.test(t)) return { ask: "audience" };
   if (ids.length && /(adjust|change|increase|raise|lower|reduce|match|too)\b.*\b(payment|price|fee|payout|rate)|\b(payment|price|fee|payout|rate)\b.*\b(high|low|lower|higher)/.test(t)) return { ask: "prices" };
+  const swap = ids.length === 2 && (/\b(swap|replace|switch|change|trade)\b.*\b(with|for|to|by)\b/.test(t) ? ids : /\binstead of\b/.test(t) ? (/^instead of/.test(t) ? ids : [ids[1], ids[0]]) : null);
+  if (swap) {
+    b.without = [...b.without.filter(i => i !== swap[1]), swap[0]]; b.must = [...b.must.filter(i => i !== swap[0] && i !== swap[1]), swap[1]];
+    return { brief: b, note: [`replaced Creator ${swap[0]} with Creator ${swap[1]}`] };
+  }
   if (ids.length) {
     if (/remove|drop|without|exclude|don't (want|like|trust|think)|do not (want|like|trust)|not creator|replace|swap|lose|(change|switch) creator .*(to|for) (a|an|another|someone)\b|get rid|take (out|off)|skip|hate|bad (fit|feeling)|looks? fake|\bnot (sure|happy|convinced)/.test(t)) {
       ids.forEach(i => { if (!b.without.includes(i)) b.without.push(i); });
       b.must = b.must.filter(i => !ids.includes(i)); notes.push(`left out Creator ${ids.join(", ")}`);
+      const wanted = /\b(replace|swap|change|switch)\b.*\b(with|for|to)\b/.test(t) ? topicsIn(t.split(/\b(?:with|for|to)\b/).slice(1).join(" ")) : [];
+      if (wanted.length) { wanted.forEach(k => { b.topics[k] = 1; b.avoid = b.avoid.filter(x => x !== k); }); notes.push(`favoured ${wanted.join(" and ")}`); }
     } else if (/add|include|keep|want|use|back|insist|must/.test(t)) {
       ids.forEach(i => { if (!b.must.includes(i)) b.must.push(i); });
       b.without = b.without.filter(i => !ids.includes(i)); notes.push(`made sure Creator ${ids.join(", ")} is in`);

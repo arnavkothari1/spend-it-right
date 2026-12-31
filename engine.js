@@ -37,22 +37,24 @@ function audience(c, brief) {
 }
 
 // Join the three agents' views of one creator into a value the planner can compare.
-export function assess(c, brief, trends) {
+// `off` names one agent to leave out, so the page can show what that agent changed.
+export function assess(c, brief, trends, off) {
   let best = null;
   for (const [topic, want] of Object.entries(brief.topics)) {
     const share = c.share[topic] || 0;
     if (!share || !c.next[topic]) continue;
     const fit = (want * Math.min(1, 0.4 + share)) ** 1.5;      // a loose match must be much cheaper to win
-    const [mid, lo, hi] = c.next[topic];
+    let [mid, lo, hi] = c.next[topic];
+    if (off === "forecast") { lo += c.usual - mid; hi += c.usual - mid; mid = c.usual; }
     if (!best || fit * average(mid, lo, hi) > best.fit * average(best.mid, best.lo, best.hi)) best = { topic, fit, mid, lo, hi, share };
   }
   if (!best) return null;
   if (Object.keys(c.share).some(t => brief.avoid.includes(t))) return null;
   const reach = audience(c, brief);
   if (!reach) return null;
-  const [trend, lift] = trends[best.topic] || ["not enough data", 0];
+  const [trend, lift] = off === "trend" ? ["steady", 0] : trends[best.topic] || ["not enough data", 0];
   best.mid += lift; best.lo += lift; best.hi += lift;      // what is likely to be left of the topic's move
-  const doubtful = c.check.length > 0;
+  const doubtful = off !== "audit" && c.check.length > 0;
   // Settling rules: doubts limit exposure, they do not ban; a cooling topic gets no second post.
   const maxPosts = doubtful || trend === "cooling" ? 1 : 2;
   const views = 10 ** best.mid;
@@ -136,11 +138,11 @@ export function budgetFor(data, brief, views) {
   return null;
 }
 
-export function makePlan(data, brief) {
+export function makePlan(data, brief, off) {
   const pool = [], out = new Set(brief.without), must = new Set(brief.must);
   for (const c of data.creators) {
     if (out.has(c.id)) continue;
-    const a = assess(c, brief, data.trends);
+    const a = assess(c, brief, data.trends, off);
     if (a && (!brief.maxFollowers || c.followers <= brief.maxFollowers) && (!brief.minFollowers || c.followers >= brief.minFollowers)) pool.push(a);
   }
   // Creators the manager insists on are paid for first; the rest of the budget is then optimised.
@@ -160,6 +162,20 @@ export function makePlan(data, brief) {
   const famous = pool.filter(a => !ids.has(a.c.id) && a.c.price <= brief.budget).sort((x, y) => y.c.followers - x.c.followers)[0] || null;
   return { brief, chosen, spent, left: brief.budget - spent, pool, missed, famous,
            total: chosen.length ? expect(chosen) : { lo: 0, mid: 0, hi: 0 } };
+}
+
+// Plan again with each agent left out in turn, then judge every version by the full forecast.
+export function influence(data, plan) {
+  const now = new Set(plan.chosen.map(a => a.c.id)), out = {};
+  for (const off of ["forecast", "trend", "audit"]) {
+    const alt = makePlan(data, plan.brief, off);
+    const real = alt.chosen.map(a => ({ ...assess(a.c, plan.brief, data.trends), posts: a.posts, cost: a.cost }));
+    const odd = real.filter(a => a.doubtful), kept = plan.chosen.filter(a => a.doubtful);
+    const sum = xs => xs.reduce((s, a) => s + a.cost, 0);
+    out[off] = { swapped: real.filter(a => !now.has(a.c.id)).length, of: real.length, views: real.length ? expect(real).mid : 0,
+      doubtful: sum(odd), doubtfulNow: sum(kept), second: real.filter(a => a.trend === "cooling" && a.posts > 1).map(a => a.c.id) };
+  }
+  return out;
 }
 
 // How this post compares with the creator's usual, in words.
