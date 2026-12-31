@@ -88,7 +88,7 @@ function wrong(p) {
     `If the whole plan is under ${count(p.total.lo)} views three months after each post, treat my forecast as wrong. Bad luck alone should do that only about one time in ten.`,
     `The total depends on big hits. ${hits(p)}`,
     `If real quotes differ from my simulated prices, the choice of creators can change. Get quotes before you commit.`,
-    `I tested on later posts from ${t.creators.toLocaleString("en-IN")} creators. My error was ${Math.round(t.error_cut * 100)}% smaller than assuming each creator repeats their average, and ${Math.round(t.inside_80 * 100)}% of posts landed inside the range I gave. I predict views, not sales.`,
+    `I was tested once on ${t.creators.toLocaleString("en-IN")} creators I had never met. My error was ${Math.round(t.error_cut * 100)}% smaller than assuming each creator repeats their average, and ${Math.round(t.inside_80 * 100)}% of posts landed inside the range I gave. I predict views, not sales.`,
   ];
 }
 
