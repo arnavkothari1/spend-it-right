@@ -19,6 +19,7 @@ from topics import language, topics
 MAX_HISTORY, MIN_HISTORY, TOPIC_WINDOW = 10, 5, 20
 CUTS = [f"2019-{m:02d}-01" for m in range(1, 9)]       # train on January to July, test on August
 TEST = "2019-08-01"
+END = "2019-09-01"                                    # posts from this day on are not used
 FEATURES = ["usual", "spread", "last_vs", "trend", "older_vs", "n_history", "usual_len", "pace", "quiet_days",
             "topic_vs", "topic_share", "topic_n", "usual_vs_subs", "follower_growth", "momentum"]
 
@@ -66,7 +67,7 @@ def by_channel(w):
 
 def _rows(args):
     group, weekly = args
-    out, ends = [], [*CUTS[1:], "2019-09-01"]
+    out, ends = [], [*CUTS[1:], END]
     for ch, g in group:
         t, y, L, T, C = (g[c].values for c in ("upload_date", "y", "log_len", "title", "categories"))
         first = max(0, np.searchsorted(t, np.datetime64(CUTS[0])) - TOPIC_WINDOW)

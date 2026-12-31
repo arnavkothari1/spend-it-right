@@ -19,6 +19,7 @@ from prices import price
 
 POOL, FULL_BUDGET, REDRAWS, TRIALS = 60, 1_000_000, 200, 40
 SCHEMES = ("followers", "views", "blend")
+OUT = RESULTS / "plan_test.json"
 
 
 def total_range(s, rng, n=1000):
@@ -66,7 +67,7 @@ def main():
             out[scheme][k] = {"times_views": round(float(np.exp(a[k].mean())), 2),
                               "times_views_95": [round(float(np.exp(v)), 2) for v in np.percentile(means, [2.5, 97.5])],
                               "wins": round(float((a[k] > 0).mean()), 2)}
-    json.dump(out, open(RESULTS / "plan_test.json", "w"), indent=1)
+    json.dump(out, open(OUT, "w"), indent=1)
     print(json.dumps(out, indent=1))
 
 
