@@ -29,6 +29,7 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .pick{display:grid;grid-template-columns:8.2rem 1fr;gap:0 1.4rem;padding:1.1rem 0;border-top:1px solid var(--line);scroll-margin-top:12px}
 .pick:target{background:color-mix(in srgb,var(--mark) 14%,transparent)}
 .pay{font-family:var(--head);font-size:1.3rem;font-variant-numeric:tabular-nums}.pick .small{display:block}
+.first{margin-top:1.8rem}#rest summary{padding:1rem 0;border-top:1px solid var(--line);cursor:pointer;font-weight:600}.link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .pick h3{margin:0;font-size:1.05rem}.pick p{margin:.25rem 0}
 .range{height:22px;position:relative;margin:.5rem 0 0;max-width:430px}
 .range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s3)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
