@@ -1,29 +1,30 @@
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
 // Each entry: words at the start of which a match counts, then how well each topic suits buyers (a judgement).
 const PRODUCTS = [
-  ["sun ?screen|spf|skin|face ?(wash|pack|cream)|moisturi|serum|cosmetic|make ?up|lipstick|kajal|shampoo|conditioner|hair|beauty|perfume|fragrance|deo(dorant)?\\b|soap|body ?(wash|lotion)|salon|razor|shaving|trimmer|beard|groom", { beauty: 1, fashion: 0.7, vlogs: 0.4, health: 0.4 }],
-  ["cloth|fashion|apparel|kurt[ai]|saree|dupatta|sherwani|handloom|khadi|fabric|boutique|socks|lehenga|ethnic wear|t-?shirt|jeans|dress|hoodie|shoes?\\b|sneaker|jackets?\\b|sweater|coat\\b|footwear|sandal|jewel|watch(es)?\\b|handbag|bags?\\b|backpack|sunglass|eyewear|lingerie|innerwear", { fashion: 1, beauty: 0.7, vlogs: 0.5, travel: 0.4 }],
+  ["sun ?screen|spf|skin|face ?(wash|pack|cream)|moisturi|serum|cosmetic|make ?up|lipstick|kajal|shampoo|conditioner|hair|beauty|perfume|fragrance|deo(dorant)?\\b|soap|body ?(wash|lotion)|salon|henna|mehndi|nail (art|polish)|razor|shaving|trimmer|beard|groom", { beauty: 1, fashion: 0.7, vlogs: 0.4, health: 0.4 }],
+  ["cloth|fashion|apparel|kurt[ai]|saree|dupatta|sherwani|handloom|khadi|fabric|boutique|socks|lehenga|ethnic wear|t-?shirt|jeans|dress|hoodie|shoes?\\b|sneaker|jackets?\\b|sweater|coat\\b|footwear|sandal|jewel|watch(es)?\\b|handbag|bags?\\b|backpack|sunglass|eyewear|wallets\\b|leather|belts?\\b|bangle|bracelet|lingerie|innerwear", { fashion: 1, beauty: 0.7, vlogs: 0.5, travel: 0.4 }],
   ["protein|supplement|gym|fitness|yoga|workout|sportswear|activewear|treadmill|weight loss", { fitness: 1, health: 0.8, motivation: 0.6, sports: 0.5 }],
-  ["snack|chocolate|biscuit|cookie|noodle|pasta|namkeen|chips|pickle|achaar|papad|sweets?\\b|mithai|cake|baker|bread|honey|jaggery|sugar\\b(?! ?free)|ghee|paneer|millet|cereal|oats|sauce|ketchup|chutney|tiffin|cloud kitchen|cafe|drink|juice|coffee|chai|tea\\b|restaurant|food|masala|spice|ice ?cream|soda|beverage|milk|dairy|grocer|biryani|dosa|pizza|burger|kebab|meat|chicken|fish\\b|eggs?\\b|vegan|plant.based|fruits?\\b|mango|dry ?fruits?|nuts?\\b|groundnut|(cooking|olive|mustard) oil|oils?\\b|caterer|canteen|dhaba|kombucha|water bottles?|atta|rice\\b", { food: 1, vlogs: 0.6, comedy: 0.5, travel: 0.4 }],
-  ["courses?\\b|ed-?tech|exam|jee\\b|neet\\b|upsc|test series|tutor|tuition|coaching|learn|school|books?\\b|stationer|pens?\\b|notebook|english speaking|scholarship|mba\\b|degree|college\\b(?! (students?|kids|girls|boys|crowd|audience|going))|university|admission", { study: 1, motivation: 0.7, money: 0.4 }],
+  ["snack|chocolate|biscuit|cookie|noodle|pasta|namkeen|chips|pickle|achaar|papad|sweets?\\b|mithai|cake|baker|bread|honey|jaggery|sugar\\b(?! ?free)|ghee|paneer|millet|cereal|oats|sauce|ketchup|chutney|tiffin|cloud kitchen|cafe|drink|juice|coffee|chai|tea\\b|restaurant|food|masala|spice|ice ?cream|soda|beverage|milk|dairy|grocer|biryani|dosa|pizza|burger|kebab|meat|chicken|fish\\b|eggs?\\b|vegan|plant.based|fruits?\\b|mango|dry ?fruits?|nuts?\\b|groundnut|(cooking|olive|mustard|coconut|groundnut) oil|saffron|caterer|canteen|dhaba|kombucha|water bottles?|atta|rice\\b", { food: 1, vlogs: 0.6, comedy: 0.5, travel: 0.4 }],
+  ["courses?\\b|ed-?tech|exams?\\b|jee\\b|neet\\b|upsc|test series|tutor|tuition|coaching|learn|school|books?\\b|stationer|pens?\\b|notebook|english speaking|scholarship|mba\\b|degree|college\\b(?! (students?|kids|girls|boys|crowd|audience|going))|university|admission", { study: 1, motivation: 0.7, money: 0.4 }],
   ["coding|programming|developer|bootcamp", { tech: 1, study: 0.7 }],
   ["cricket|football|badminton|bats?\\b|racket|jersey|sports?\\b", { sports: 1, fitness: 0.5, vlogs: 0.3 }],
   ["(smart)?phone|mobile phone|laptop|ear ?(bud|phone)|headphone|gadget|software|saas|tablet|charger|power ?bank|smart ?(watch|tv|home)|camera|speaker|router|printer|\\bai\\b|electronics|bluetooth|gps\\b|drone|telescope|cover for phone|projector", { tech: 1, gaming: 0.6, study: 0.4 }],
-  ["cash ?back|debit|bank(ing)?\\b|loan|credit card|insurance|life policy|term (life|plan)|polic(y|ies)\\b|crypto|invest|mutual fund|fintech|upi\\b|trading|saving|budgeting|expense|tax\\b|gold\\b|stocks?\\b|wallet", { money: 1, study: 0.4, motivation: 0.4 }],
-  ["video ?game|e-?sport|gaming|console|mobile game|board game", { gaming: 1, tech: 0.6, comedy: 0.4 }],
+  ["cash ?back|debit|bank(ing)?\\b|loan|credit card|insurance|life policy|term (life|plan)|polic(y|ies)\\b|crypto|invest|mutual fund|fintech|upi\\b|trading|saving|budgeting|expense|tax\\b|gold\\b|stocks?\\b|wallet\\b", { money: 1, study: 0.4, motivation: 0.4 }],
+  ["video ?game|e-?sport|gaming|console|mobile game|board game|chess|carrom|puzzle", { gaming: 1, tech: 0.6, comedy: 0.4 }],
   ["hotel|hostel|homestay|flight|travel|luggage|suitcase|holiday|resort|touris|trek|cab\\b|bus ticket", { travel: 1, vlogs: 0.7, food: 0.4 }],
-  ["candle|handmade|craft|resin|art class|plants?\\b(?!.based)|garden|furniture|sofa|decor|mattress|bed ?(sheet|ding)|pillow|curtain|clean|detergent|appliance|mixer|cook(ware|er)|kitchen|utensil|air fryer|fans?\\b|mosquito|cooler|air condition|purifier|repellent|paint|tiles?\\b|home|interior|real estate|flats?\\b|apartment|solar|cement|plumb|bulbs?\\b|lights?\\b|lamp|laundry|torch|incense|agarbatti|umbrella|carpet|clay|pottery|bottles?\\b", { home: 1, food: 0.4, family: 0.4, vlogs: 0.4 }],
+  ["candle|hand-?(made|woven|carved|painted|crafted)|basket|statue|sculpture|ceramic|porcelain|lantern|craft|resin|art class|plants?\\b(?!.based)|garden|furniture|sofa|decor|mattress|bed ?(sheet|ding)|pillow|curtain|clean|detergent|appliance|mixer|cook(ware|er)|kitchen|utensil|air fryer|fans?\\b|mosquito|cooler|air condition|purifier|repellent|paints?\\b|tiles?\\b|home|interior|real estate|flats?\\b|apartment|solar|cement|plumb|bulbs?\\b|lights?\\b|lamp|laundry|torch|incense|agarbatti|umbrella|carpet|clay|pottery|bottles?\\b", { home: 1, food: 0.4, family: 0.4, vlogs: 0.4 }],
   ["baby|babies|diaper|toys?\\b|kids\\b(?! to know)|stroller|pram|preschool|rakhi|pregnan|maternity", { family: 1, vlogs: 0.5, health: 0.4 }],
   ["road safety|helmet|driving|cars?\\b|(motor)?bikes?\\b|scooter|scooty|evs?\\b|electric vehicle|tyre|motor|tractor|trucks?\\b|car wash|petrol", { autos: 1, travel: 0.5, tech: 0.4 }],
   ["veterinar|pets?\\b|dogs?\\b|cats?\\b|aquarium", { pets: 1, vlogs: 0.4 }],
   ["wedding|bridal|mehendi", { fashion: 1, beauty: 0.8, vlogs: 0.5 }],
   ["dating|matrimon|social app|messaging", { vlogs: 1, comedy: 0.8, fashion: 0.5, music: 0.4 }],
+  ["spiritual|chanting|astrolog|temple|puja|pooja", { motivation: 1, vlogs: 0.5 }],
   ["apps?\\b", { tech: 0.6 }],
   ["comedy|stand.?up|open mic", { comedy: 1, vlogs: 0.4, film: 0.3 }],
   ["farm|agri|fertili[sz]er|seeds?\\b|irrigation", { home: 0.8, autos: 0.6, food: 0.5, vlogs: 0.5 }],
   ["movie|web series|streaming|ott\\b|film|theatre", { film: 1, comedy: 0.6, music: 0.5 }],
   ["songs?\\b|album|concert|music|guitar|podcast", { music: 1, comedy: 0.4, vlogs: 0.4 }],
-  ["medicine|health|vitamin|clinic|hospital|doctor|hearing aid|spectacles|wellness|ayurved|diabet|sugar ?free|sanitary|menstrual|period (care|pads?)|(\\w+ )?tooth|meditat|physio|oral care|dental|mouthwash|blood|therapy|mental", { health: 1, fitness: 0.7, food: 0.3, vlogs: 0.3 }],
+  ["medicine|health|vitamin|clinic|hospital|doctor|hearing aid|spectacles|wellness|ayurved|diabet|sugar ?free|sanitary|menstrual|period (care|pads?)|(\\w+ )?tooth|meditat|physio|oral care|dental|mouthwash|blood|therapy|massage|spa\\b|healing|mental", { health: 1, fitness: 0.7, food: 0.3, vlogs: 0.3 }],
 ].map(([words, topics]) => [new RegExp(`\\b(?:${words})`), topics]);
 const PEOPLE = [
   [/college (students?|kids|girls|boys|crowd|audience|going)|student|campus|gen ?z|teen|young/, { study: 0.3, vlogs: 0.3, comedy: 0.2 }, ["family"], "college students"],
@@ -36,7 +37,7 @@ const PEOPLE = [
 ];
 export const TOPIC_WORDS = {
   beauty: /beauty|skin ?care|make ?up/, fashion: /fashion/, fitness: /fitness|gym/, health: /health/, food: /food|cooking/,
-  travel: /travel/, study: /stud(y|ies|ying)|education|exam/, money: /finance|money/, tech: /tech/, gaming: /gam(ing|ers?|es)\b/,
+  travel: /travel/, study: /stud(y|ies|ying)|education|exams?\b/, money: /finance|money/, tech: /tech/, gaming: /gam(ing|ers?|es)\b/,
   home: /home|diy|decor/, comedy: /comedy|comedian|funny|prank/, family: /famil|kids|children/, music: /music|songs?/,
   sports: /sports?|cricket/, motivation: /motivation/, film: /film|movie/, vlogs: /vlog/, autos: /cars?\b|bikes?\b/, pets: /pets?\b/,
 };
@@ -63,7 +64,7 @@ export function money(text) {
   const t = list(text.toLowerCase()).replace(new RegExp(CROWD, "g"), " ");
   const m = t.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|m\b)/);
   if (m) return size(m[1], m[2]);
-  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend)\s*(\d{4,})/);
+  const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|use|be|pay)\s*(\d{4,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
   return p ? +p[1] : null;
 }
 
@@ -107,11 +108,19 @@ export function question(b) {
 export function readReply(text, brief, order = []) {
   const r = understood(text, brief, order);
   // A question never changes the plan by itself: show what would happen, and let the manager choose.
+  // So does a change that moves the budget more than threefold: it is likelier to be a misreading.
+  const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
+  if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
     return { ask: "whatif", brief: r.brief, note: r.note };
   return r;
 }
+// "Not 9.9 lakh" and "we can't afford 9.9 lakh" name a figure to leave behind, not one to use.
+const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{3,})/gi;
 function understood(text, brief, order) {
+  const all = money(text);
+  text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
+  if ((all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
   const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
   const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
   for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
@@ -127,10 +136,10 @@ function understood(text, brief, order) {
   if (goal && /views|viewers|impressions|people/.test(goal[0]) && !/creators? with|\bwith (at least|under|over)/.test(t)) return { ask: "target", views: size(goal[1], goal[2]) };
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
-  if (/trend|cooling|growing|popular(?! (among|with))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
+  if (/trend|cooling|growing|popular(?!ity| (among|with|creators?|names?|channels?|ones?|influencers?))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
   if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
-  if (/why not|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
+  if (/why not (this|that|them|him|her|someone|the|creator|#|\d{4})\b|^why not\W*$|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
   if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0] };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
@@ -138,7 +147,7 @@ function understood(text, brief, order) {
   if (!ids.length) {
     if (/how many views (do|will|can|should|are|would|is)|(total|expected|average|overall) (views?|reach|view count)|^how many views/.test(t)) return { ask: "total" };
     if (/(budget|money|payment) (split|breakdown|divided)|breakdown|(cost|price|fee|payment) (of|for) (each|every)|each (post|creator|one|video) (cost|charge|get)|how much (does|will|would) (this|it|everything)( all)? cost/.test(t)) return { ask: "split" };
-    if (/engagement|likes and comments|comment rate|watch time|retention/.test(t)) return { ask: "engagement" };
+    if (!/^(change|use|pick|switch|replace|get|choose)\b/.test(t) && /engagement|likes and comments|comment rate|watch time|retention/.test(t)) return { ask: "engagement" };
     if (/\b(track|tracking|measure|measuring|monitor|kpis?)\b/.test(t)) return { ask: "track" };
     if (/\b(pay|payment|fee|bonus)\b.*(perform|results|deliver|milestone|if views)|refund|money back|contract|negotiat|bargain/.test(t)) return { ask: "deal" };
     if (/^(are|is) .*\b(indian|from india|in india)\b/.test(t)) return { ask: "indian" };
@@ -172,6 +181,8 @@ function understood(text, brief, order) {
   if (/^(will|would|does|is) (this|it) (work|enough)|is this enough/.test(t)) return { ask: "sure" };
   if (/^why (only|just)|why (so (few|many)) creators/.test(t)) return { ask: "assumptions" };
   if (/wrong|risk|how (sure|reliable|accurate)|confiden|worst case|can i trust (this|you)/.test(t) && !/less|safer|lower|reduce|cut|minimi|take more|avoid/.test(t)) return { ask: "sure" };
+  if (ids.length && /should (focus|include|mention|say|show|talk|be about)/.test(t)) return { ask: "content" };
+  if (ids.length && /(adjust|change|increase|raise|lower|reduce|match|too)\b.*\b(payment|price|fee|payout|rate)|\b(payment|price|fee|payout|rate)\b.*\b(high|low|lower|higher)/.test(t)) return { ask: "prices" };
   if (ids.length) {
     if (/remove|drop|without|exclude|don't (want|like|trust|think)|do not (want|like|trust)|not creator|replace|swap|lose|get rid|take (out|off)|skip|hate|bad (fit|feeling)|looks? fake|\bnot (sure|happy|convinced)/.test(t)) {
       ids.forEach(i => { if (!b.without.includes(i)) b.without.push(i); });
@@ -190,7 +201,7 @@ function understood(text, brief, order) {
   }
   const part = /\bhal(f|ve)\b/.test(t) ? 0.5 : /\bdouble\b|\btwice\b/.test(t) ? 2 : /\btriple\b/.test(t) ? 3 : /\bquarter\b/.test(t) ? 0.25 : null;
   if (part && !money(text)) return { brief: { ...b, budget: Math.round(b.budget * part) }, note: ["changed the budget"] };
-  if (/\b(extra|more|additional|on top)\b/.test(t) && money(text) && !/^(cut|reduce)/.test(t)) return { brief: { ...b, budget: b.budget + money(text) }, note: ["added to the budget"] };
+  if (/\b(extra|more|additional|on top)\b/.test(t) && money(text) && !/^(cut|reduce)|\bto (rs\.?|₹)?\s*\d/.test(t)) return { brief: { ...b, budget: b.budget + money(text) }, note: ["added to the budget"] };
   const amount = money(text), by = t.match(/(cut|reduce|increase|raise|lower)\b.*\bby\b|\b(add) (?:another|an extra|more|in)?\b/);
   const pct = t.match(/(\d+)\s*(%|percent)/);
   const more = t.match(/(\d+)\s*(?:%|percent) (more|extra|less|fewer)/);
@@ -203,19 +214,21 @@ function understood(text, brief, order) {
   else if (amount) { b.budget = amount; notes.push("changed the budget"); }
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
+    || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
   if (few && !amount) { b.maxCreators = Math.max(1, Math.min(15, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/fewer (creators|people)|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
-  else if (/more creators|spread|too few/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
+  else if (/more creators|spread|too few|(less|lower|smaller).*\b(per|each) creator|(per|each) creator\b.*(less|lower|smaller)/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
+  if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
   if (/safer|less risk|(lower|reduce|cut|minimi[sz]e|avoid) (the )?risk|more (certain|reliable)|play it safe|too risky/.test(t)) { b.care = "safe"; notes.push("favoured steadier creators"); }
   if (/bolder|take more risk|bigger bets/.test(t)) { b.care = "balanced"; b.maxShare = 0.45; notes.push("allowed bigger bets"); }
   const tiny = /(too many|no|not|don't want|avoid|without|fewer|less|drop|remove)\b.*\b(small|micro|tiny|unknown)/.test(t);
   if (tiny) { b.minFollowers = 200000; b.maxFollowers = null; notes.push("kept to creators with at least 2 lakh followers"); }
-  else if (/small(er)? creators|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
+  else if (/small(er)? creators|niche (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
   if (/any size/.test(t)) { b.maxFollowers = b.minFollowers = null; notes.push("allowed creators of any size"); }
-  if (/big(ger)? (names?|creators)|only famous|well.known|larger creators/.test(t)) { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
+  if (/big(ger)? (names?|creators)|only famous|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
   if (/spend (it )?all|whole budget|use (all|everything)|full budget/.test(t)) { b.maxPerView = 1000; notes.push("stopped holding money back"); }
   const langs = /^(who|what|which|how|is|are|does|do|did|when|where|why)\b/.test(t) ? [] : langsIn(t);
   if (langs.length && /\b(no|not|avoid|without|except|drop|remove|don't)\b/.test(t)) {
