@@ -24,6 +24,7 @@ function assumptions(b) {
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
   if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
   else if (b.market === "india") s.push("favoured creators whose titles suggest an Indian audience");
+  if (b.maxPay) s.push(`paid nobody more than ${rupees(b.maxPay)}`);
   const out = [s.join(", ").replace(/, ([^,]*)$/, ", and $1") + "."];
   if (b.cannot.length) out.push(`My data can't pick out ${b.cannot.join(" or ")}, so I did not filter on that.`);
   if (b.aim) out.push(`You mentioned ${b.aim}. I can only plan for views.`);
@@ -280,6 +281,8 @@ function act(r, text) {
     return say(`${plural(on.length, "creator")} of ${plan.chosen.length} ${on.length === 1 ? "is" : "are"} there for ${NAMES[r.topic]}, with ${rupees(on.reduce((s, a) => s + a.cost, 0))}. ` +
       `I judged it a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal${fit < 0.8 ? ", so those creators had to promise more views for the money" : ""}. Say "no ${NAMES[r.topic].split(" ")[0]}" to leave it out.`);
   }
+  if (r.ask === "newproduct") return say("Press Start over on the plan and tell me about the new product. The creators who suit it will be different, so I would not bend this plan to fit.");
+  if (r.ask === "fixedviews") return say(`I can't set views, only forecast them. ${r.id && plan.chosen.some(a => a.c.id === r.id) ? `For Creator ${r.id} I expect ${count(plan.chosen.find(a => a.c.id === r.id).views)} a post. ` : ""}To expect more in total, raise the budget, or give me a target such as "can we get 1 crore views?"`);
   if (r.ask === "agents") return say(agents(plan).map(([n, w]) => `${n}: ${w}`).join(" "));
   if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget.`);
   if (r.ask === "summary") {

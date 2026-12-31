@@ -122,3 +122,15 @@ test("Hinglish reads like the English it means", () => {
     assert.deepEqual(say(hi), say(en), hi);
   assert.equal(readGoal("ladkiyon ke liye kapde, 5 lakh").topics.fashion, 1);
 });
+
+test("a price per creator is a ceiling, not a new budget", () => {
+  const r = say("Shift to 15 creators at Rs 66,000 each");
+  assert.deepEqual([r.brief.budget, r.brief.maxPay, r.brief.maxCreators], [1e6, 66000, 15]);
+  assert.equal(say("The payment per creator is Rs 99,000, does that cover their time?").brief, undefined);
+  assert.equal(say("Reduce the number of creators to 8").brief.maxCreators, 8);
+});
+
+test("an instruction about a creator's posts is not a question about the creator", () => {
+  assert.equal(say("Make Creator 0567 focus on sun protection myths").ask, "content");
+  assert.equal(say("Increase views for Creator 0110 to 5 lakh").ask, "fixedviews");
+});

@@ -72,6 +72,7 @@ export function options(a, brief) {
     const cost = Math.round(a.c.price * (posts === 2 ? 1.9 : 1) / STEP) * STEP;
     // Better to hand money back than to buy views nobody would pay this much for.
     if (cost / (a.views * posts) > brief.maxPerView) continue;
+    if (brief.maxPay && cost > brief.maxPay) continue;
     if (cost <= brief.budget * cap) out.push({ posts, cost, worth: a.worth * (posts === 2 ? 1.75 : 1) });
   }
   return out;

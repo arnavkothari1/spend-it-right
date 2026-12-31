@@ -49,6 +49,7 @@ const REGIONS = [[/south(ern)? ind|southern (region|state|language)/, ["tamil", 
 const CANNOT = [[/marathi|maharashtra|mumbai|pune\b/, "Marathi creators"], [/\bodia|odisha/, "Odia creators"], [/assam/, "Assamese creators"], [/bhojpuri|bihar/, "Bhojpuri creators"],
   [/tier.?(2|3|two|three)|small towns?|rural|villages?|farmers?/, "small-town or rural viewers"], [/\b(men|women|boys|girls|male|female)\b/, "viewers by gender"],
   [/\b(aged?|above|over|under) \d\d\b|senior citizen|elderly/, "viewers by age"], [/instagram|reels?\b|insta\b/, "Instagram accounts, only YouTube"]];
+const MOST = 40;      // creators in one plan
 const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
@@ -90,7 +91,7 @@ export function readGoal(text) {
   return {
     goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, understood: product || who.length > 0,
     market: abroad ? "abroad" : "india", languages: langs, care: /safe|low risk|careful|reliable/.test(t) ? "safe" : "balanced",
-    maxPerView: 3, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
+    maxPerView: 3, maxPay: null, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
     cannot: CANNOT.filter(([rx]) => rx.test(t)).map(x => x[1]), aim: (t.match(AIMS) || [])[0] || null,
   };
 }
@@ -134,7 +135,7 @@ const plain = (text, brief, order) => isHinglish(text) ? english(text, brief.bud
 
 // One message can ask for several things. Cut it where a new instruction or question begins; anything else stays with
 // the words before it, so "0110 and 0567" and "Hindi and Tamil" are never pulled apart.
-const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:drop|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
+const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
 function clauses(text) {
   const out = [];
   for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|but|then|while|plus|aur|lekin)\s+/i)) {
@@ -146,12 +147,12 @@ function clauses(text) {
 }
 
 // What the message named that the change left untouched. The page admits it instead of saying only "Done".
-function overlooked(text, before, after, order) {
+function overlooked(text, before, after, order, spoke) {
   const t = text.toLowerCase(), out = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (const id of idsIn(t, order)) if (!after.without.includes(id) && !after.must.includes(id)) out.push(`Creator ${id}`);
   for (const k of topicsIn(t.replace(/\bmoney\b/g, ""))) if (before.topics[k] === after.topics[k] && !(after.topics[k] >= 0.8) && !after.avoid.includes(k)) out.push(k);
-  if (same(before.languages, after.languages)) out.push(...langsIn(t).filter(l => !after.languages.includes(l)).map(l => l[0].toUpperCase() + l.slice(1)));
-  if (money(text.replace(OLD, " ")) && before.budget === after.budget && money(text) !== after.budget) out.push("the amount of money");
+  if (!spoke && same(before.languages, after.languages)) out.push(...langsIn(t).filter(l => !after.languages.includes(l)).map(l => l[0].toUpperCase() + l.slice(1)));
+  if (money(text.replace(OLD, " ")) && before.budget === after.budget && before.maxPay === after.maxPay && money(text) !== after.budget) out.push("the amount of money");
   return out;
 }
 
@@ -160,7 +161,7 @@ function overlooked(text, before, after, order) {
 export function readReply(text, brief, order = []) {
   text = text.replace(/[’‘]/g, "'");
   const parts = clauses(text), finish = r => {
-    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked(text, brief, r.brief, order).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
+    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked(text, brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
     return r;
   };
   if (parts.length > 1) {
@@ -183,6 +184,8 @@ export function readReply(text, brief, order = []) {
       if (missed.length) r.missed = missed;
       return finish(r);
     }
+    const left = missed.filter(c => /^(also |and |please )*(add|include|change|cut|reduce|raise|increase|drop|remove|make|use|focus|limit|request|ask|offer)\b/i.test(c));
+    if (!did && kinds.length === 1 && left.length) return { asks: kinds, missed: left };
     if (!did && new Set(kinds.map(a => JSON.stringify(a))).size > 1) return { asks: kinds.slice(0, 3) };
   }
   return finish(single(plain(text, brief, order), brief, order));
@@ -210,12 +213,37 @@ function understood(text, brief, order) {
   if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not (this|that|them|him|her|someone|the|creator|#|\d{4})\b|^why not\W*$|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
+  if (/^why\b.*\bnamed\b/.test(t)) return { ask: "names" };
   if (/^(why|explain|how come|tell me (more )?about|what do you know)/.test(t) && ids.length) return { ask: "why", id: ids[0], ...(/cost|expensive|pric|dear|so (much|high)|(pay|paid|money|fee)/.test(t) && { cost: true }) };
   if (/\bagents?\b|trend scout|auditor|influencer intel/.test(t)) return { ask: "agents" };
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
+  // "15 creators at ₹66,000 each": prices belong to the creators, so this is a ceiling on what any one of them gets.
+  const each = !ids.length && /\b(each|apiece|(per|a|for every|for each) (creator|person|influencer))\b/.test(t) && !/views|per post/.test(t) && (money(t) || +(list(t).match(/\b\d{5,}\b/) || [0])[0]);
+  if (each >= 10000 && each <= brief.budget * 0.3 && !/^(is|are|was|why|how|what)\b/.test(t) && /\b(change|adjust|set|pay|limit|cap|keep|reduce|lower|cut|shift|switch|move|consider|use|hire|make|need|want|give|go|try|at most|no more|max\w*|under|below)\b/.test(t)) {
+    const n = t.match(/\b(\d{1,3}) (?:creators|people|influencers|names)/), down = /limit|cap\b|max|at most|reduce|lower|cut|no more|under|below/.test(t);
+    if (n || down || !/increase|raise|bump|boost/.test(t)) {
+      b.maxPay = each; notes.push(`kept each creator to at most ₹${each.toLocaleString("en-IN")}`);
+      if (n) { b.maxCreators = Math.max(1, Math.min(MOST, +n[1])); notes.push(`allowed up to ${b.maxCreators} creators${+n[1] > MOST ? ", the most I can plan at once" : ""}`); }
+      topicsIn(t.replace(/\bmoney\b/g, "")).forEach(x => { b.topics[x] = 1; notes.push(`favoured ${x}`); });
+      return { brief: b, note: notes };
+    }
+  }
+  if (/\bnamed\b|\bnames? (like|such)|numbers? instead of names?/.test(t)) return { ask: "names" };
+  if (/^(please )?(change|switch|move|pivot)\b.*\b(product|promotion|campaign|launch)\b.*\b(to|from)\b/.test(t) && !/topic/.test(t) && !money(t)) return { ask: "newproduct" };
+  if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
+  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend)/.test(t)) return { ask: "why", id: ids[0], cost: true };
+  if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
+  if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
   if (!ids.length) {
+    const top = t.match(/\b(?:only|just|limit|stick|keep|focus)\b.*\btop (\d{1,2}|two|three|four|five|six|seven|eight)\b/);
+    if (top) { b.maxCreators = +top[1] || NUM[top[1]]; return { brief: b, note: [`limited the plan to ${b.maxCreators} creators`] }; }
+    if (/(reduce|cut|lower) (the )?number of (creators|people|influencers)\b(?! (?:down )?to \d)/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); return { brief: b, note: [`limited the plan to ${b.maxCreators} creators`] }; }
+    const up = t.match(/\b(?:increase|raise|grow|bring|take)\b.*\bcreators?(?: count)? (?:up )?to (\d{1,3})\b/);
+    if (up) { b.maxCreators = Math.min(MOST, +up[1]); b.maxShare = 0.15; return { brief: b, note: [`allowed up to ${b.maxCreators} creators${+up[1] > MOST ? ", the most I can plan at once" : ""}`] }; }
+    if (/(no|remove|lift|drop) (the )?(cap|limit|ceiling)\b/.test(t)) { b.maxPay = null; b.maxShare = 0.45; return { brief: b, note: ["lifted the ceiling on each creator"] }; }
+    if (/\b(change|switch|set|move)\b.*\btopics? to\b/.test(t) && !topicsIn(t.split(/topics? to/)[1]).length) return { ask: "content" };
     const lift = /\bviews?\b|reach/.test(t) && t.match(/(increase|raise|grow|boost|more|lift)\b.*?(\d+) ?(%|percent)/);
     if (lift) return { ask: "target", lift: 1 + lift[2] / 100 };
     const spare = /contingency|reserve|buffer|set aside|keep aside/.test(t) && t.match(/(\d+) ?(%|percent)/);
@@ -282,6 +310,8 @@ function understood(text, brief, order) {
       ids.forEach(i => { if (!b.must.includes(i)) b.must.push(i); });
       b.without = b.without.filter(i => !ids.includes(i)); notes.push(`made sure Creator ${ids.join(", ")} is in`);
     }
+    // An instruction I can't place is not a question about the creator.
+    if (!notes.length && /^(please )?(switch|change|make|have|get|let|ask|tell|give|move|focus)\b/.test(t)) return /\b(focus|post|topic|video|content|tips|cover|promote|talk|film|show)/.test(t) ? { ask: "content" } : { unclear: true };
     return notes.length ? { brief: b, note: notes } : { ask: "why", id: ids[0] };
   }
   const crowd = amounts(list(t));
@@ -309,7 +339,7 @@ function understood(text, brief, order) {
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
-  if (few && !amount) { b.maxCreators = Math.max(1, Math.min(15, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
+  if (few && !amount) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/fewer (creators|people)|(reduce|cut|lower) (the )?number of creators|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/more creators|spread|too few|(less|lower|smaller).*\b(per|each) creator|(per|each) creator\b.*(less|lower|smaller)/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
