@@ -206,8 +206,9 @@ function reply(text, quiet) {
     if (r.brief.budget < 10000 || !Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
     const p = makePlan(data, r.brief);
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
-    idea = r;
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
+    if (!more && kept === plan.chosen.length && kept === p.chosen.length) return say(`That is what the plan already does: ${plural(kept, "creator")} for ${rupees(p.spent)}, expecting about ${count(p.total.mid)} views.`);
+    idea = r;
     const extra = more > 0 && p.total.mid > plan.total.mid ? ` Each extra view would cost about ${each(more / (p.total.mid - plan.total.mid))}, against ${each(plan.spent / plan.total.mid)} a view now.` : "";
     say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)} and expect about ${count(p.total.mid)} views, against ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
     return chips();
@@ -247,6 +248,7 @@ function reply(text, quiet) {
     if (!more.length) return say("Nobody else fits these limits.");
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
+  if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it 8 lakh" or "cut it by 20%".`);
   if (r.ask === "total") return say(`About ${count(plan.total.mid)} in total, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits(plan)}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");

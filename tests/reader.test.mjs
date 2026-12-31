@@ -51,3 +51,24 @@ test("common questions reach the right answer", () => {
     ["Why are these specific creators chosen?", "how"], ["Is the budget spread evenly?", "equal"], ["Why is money left over?", "unspent"]])
     assert.equal(say(t).ask, ask, t);
 });
+
+test("a figure the manager rejects is never used as the budget", () => {
+  assert.equal(say("Cut the budget, we can't afford 9.9 lakh.").ask, "howmuch");
+  assert.equal(say("Why 9.9 lakh? It's too high.").ask, "expensive");
+  assert.equal(say("Pay 9.9 lakh for 10 creators? That's way too much.").ask, "expensive");
+  assert.equal(say("Raise payment to Rs 12,00,000 for more impact").brief.budget, 12e5);
+  assert.equal(say("Cut it from 10 lakh to 8 lakh").brief.budget, 8e5);
+});
+
+test("a drastic budget change is confirmed first", () => {
+  const r = say("Use 99,000 total, not 9.9 lakh");
+  assert.deepEqual([r.ask, r.brief.budget], ["whatif", 99000]);
+});
+
+test("creator counts, popularity and examples are not misread", () => {
+  assert.equal(say("Why not 15 creators?").brief.maxCreators, 15);
+  assert.equal(say("Increase budget to 12 creators").brief.maxCreators, 12);
+  assert.equal(say("Use more popular creators").brief.minFollowers, 1e6);
+  assert.ok(say("Can you provide examples of past successful campaigns?").unclear);
+  assert.equal(say("Creator 0234's post should include college events").ask, "content");
+});

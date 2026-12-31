@@ -1,6 +1,8 @@
 # Example replies for each thing a manager may mean. Written by hand; train.py learns from them.
 # Format: = intent | the sentence the planner acts on. "?" marks a question, "!" a change to the plan.
 = ? how | How did you choose?
+what's the reasoning behind selecting these channels
+is there a reason these creators are better than others
 what's the logic behind this plan
 walk me through your thinking
 on what basis were these people selected
@@ -18,6 +20,8 @@ how do you decide the amounts
 how is the money divided between them
 what drives the payment each one gets
 = ? case | Convince me
+is the plan aligned with our goals
+is this worth the cost
 is this a good plan
 why should we go with this
 sell me on this
@@ -154,6 +158,12 @@ views don't pay the bills
 how many downloads will it bring
 does this help our brand
 = ? content | What should they post?
+add a call to action in the posts
+include a giveaway or contest
+should they use certain hashtags
+how long should each video be
+add a user generated content campaign
+who decides the topics of the videos
 what will the videos be about
 what should the creators say about us
 can you write a brief for them
@@ -218,6 +228,8 @@ are vlogs on the way up
 what are people watching these days
 is interest falling
 = ? flop | What if the first one flops?
+what if the creators don't deliver the views
+what's the backup plan
 what if a video gets no views
 what happens if someone doesn't perform
 do we get money back if it fails
@@ -290,6 +302,9 @@ bring back the old plan
 take that change back
 no that's not what i meant
 = ? total | How many views do you expect?
+what's the target view count
+how many views in total
+are the view targets too high
 what's the expected reach
 how many people will see this
 average views per post
@@ -298,6 +313,8 @@ how big will this campaign be
 how many views is realistic
 what are we going to get out of this in views
 = ? split | How is the budget split?
+what's the exact budget we have
+how much money goes to whom
 how much does each post cost
 what does every creator get
 show me the payment breakdown
@@ -320,6 +337,11 @@ is there a way to check performance later
 what are the kpis
 can i see how each post is doing
 = ? deal | Can we pay them by results?
+change the payment structure
+can they be paid in monthly installments
+offer a bonus to the best performers
+raise the payout, this is too low
+what if the creators do not follow our guidelines
 can we tie the payment to performance
 if they don't deliver, do we still pay
 should we sign a contract
@@ -333,6 +355,9 @@ are they local
 is this for viewers in india
 which country are they from
 = ? audience | Do our target customers watch them?
+are these creators focused on college students
+do the topics align with what students like
+are the posts relevant for our buyers
 are they popular with young people
 do our customers follow these channels
 is their audience right for us
