@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { cautions, choose, honest, makePlan, options, smallest, whyNot } from "../app/engine.js";
+import { cautions, chance, choose, count, expect, honest, makePlan, options, smallest, whyNot } from "../app/engine.js";
 import { money, question, readGoal, readReply } from "../app/reader.js";
 
 const data = JSON.parse(fs.readFileSync(new URL("../app/creators.json", import.meta.url)));
@@ -95,4 +95,12 @@ test("an insisted creator may pass a limit but not the budget, and the plan says
   const cut = makePlan(data, { ...brief, budget: dear.c.price - 5000, must: [dear.c.id] });
   assert.ok(cut.spent <= cut.brief.budget && !cut.chosen.some(a => a.c.id === dear.c.id));
   assert.match(cautions(cut).join(" "), new RegExp(`Creator ${dear.c.id}, but they are not in this plan.*more than is left`));
+});
+
+test("the figure to count on is rounded down, so the 9 in 10 claim holds", () => {
+  for (const chosen of [plan.chosen, plan.chosen.slice(0, 3)]) {
+    const { lo, mid } = expect(chosen);
+    assert.ok(lo < mid && chance(chosen, lo) >= 0.9);
+    assert.equal(count(lo), count(Number(lo.toPrecision(2))));
+  }
 });

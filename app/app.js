@@ -65,7 +65,8 @@ function rangeBar(a, max) {
 
 function pickCard(a, max) {
   const d = doubts(a);
-  return el("section", { className: "pick", id: "c" + a.c.id },
+  const ask = (label, text) => el("button", { type: "button", className: "quiet", textContent: label, ariaLabel: `${label} Creator ${a.c.id}`, onclick: () => askAbout(text) });
+  return el("section", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
     el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
       a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : "Kept to one: topic cooling" }) : null),
     el("div", {},
@@ -74,7 +75,13 @@ function pickCard(a, max) {
       el("p", { textContent: (a.insisted ? "You asked for this creator. " : "") + why(a, data, true) }),
       rangeBar(a, max),
       el("span", { className: "small", textContent: `Likely between ${count(10 ** a.lo)} and ${count(10 ** a.hi)} views a post` }),
-      d.length ? el("p", { className: a.c.check.length ? "check" : "small", textContent: (a.c.check.length ? "Check before paying: " : "Less sure because ") + d.join("; ") + "." }) : null));
+      d.length ? el("p", { className: a.c.check.length ? "check" : "small", textContent: (a.c.check.length ? "Check before paying: " : "Less sure because ") + d.join("; ") + "." }) : null,
+      el("div", { className: "card-act" }, ask("Why", `Why creator ${a.c.id}?`), ask("Drop", `Drop creator ${a.c.id}`))));
+}
+// A card button is the same as typing it. Where the reply bar is not pinned, focus follows the answer.
+function askAbout(text) {
+  reply(text);
+  if (!focusIn("#memo h1") && getComputedStyle($("#reply-form")).position !== "sticky") $("#talk").focus();
 }
 
 function settled(p) {
@@ -93,43 +100,44 @@ function settled(p) {
 function agents(p) {
   const { forecast: f, trend: t, audit: a } = influence(data, p), now = p.total.mid, far = x => Math.abs(x / now - 1) >= 0.02;
   const others = n => n ? `${n} of the ${p.chosen.length > n ? "picks" : "creators"} would be ${n === 1 ? "someone else" : "different people"}` : "the same creators would be picked";
-  const out = [["Influencer Intel", f.swapped ? `without its forecast, going only by each creator's usual views, ${others(f.swapped)}` + (far(f.views) && f.views < now ? `, and I'd expect ${count(now - f.views)} fewer views.` : ", for about the same views.") : "its forecast agreed with each creator's usual views, so it changed nobody."]];
-  out.push(["Trend Scout", t.second.length ? `it stopped a second post on a cooling topic for ${t.second.map(x => "Creator " + x).join(", ")}.` : t.swapped ? `without it, ${others(t.swapped)}.` : "it changed nobody here."]);
+  const picks = n => `changed ${plural(n, "pick")}`;
+  const out = [["Influencer Intel", f.swapped ? `without its forecast, going only by each creator's usual views, ${others(f.swapped)}` + (far(f.views) && f.views < now ? `, and the middle estimate would be ${count(now - f.views)} views lower.` : ", for about the same views.") : "its forecast agreed with each creator's usual views, so it changed nobody.",
+    f.swapped ? picks(f.swapped) : "changed nobody"]];
+  out.push(["Trend Scout", t.second.length ? `it stopped a second post on a cooling topic for ${t.second.map(x => "Creator " + x).join(", ")}.` : t.swapped ? `without it, ${others(t.swapped)}.` : "it changed nobody here.",
+    t.second.length ? `stopped ${plural(t.second.length, "second post")}` : t.swapped ? picks(t.swapped) : "changed nobody"]);
   const kept = a.doubtful - a.doubtfulNow;
-  out.push(["Campaign Auditor", kept > 0 ? `it kept ${rupees(kept)} away from creators with unusual numbers.` + (a.views > now && far(a.views) ? ` That caution gives up about ${count(a.views - now)} expected views.` : "") : a.swapped ? `without it, ${others(a.swapped)}.` : "it found nothing here that changed the plan."]);
+  out.push(["Campaign Auditor", kept > 0 ? `it kept ${rupees(kept)} away from creators with unusual numbers.` + (a.views > now && far(a.views) ? ` That caution lowers the middle estimate by about ${count(a.views - now)} views.` : "") : a.swapped ? `without it, ${others(a.swapped)}.` : "it found nothing here that changed the plan.",
+    kept > 0 ? `kept ${rupees(kept)} from unusual numbers` : a.swapped ? picks(a.swapped) : "changed nothing"]);
   return out;
 }
 
 function gaveUp(p) {
   const out = [], f = p.famous;
   if (f) {
-    out.push(`The best-known name you could afford: Creator ${f.c.id}, with ${count(f.c.followers)} followers. One post costs ${rupees(f.c.price)} and I expect ${count(f.views)} views, or ${each(f.c.price / f.views)} a view. This plan pays about ${each(p.spent / p.total.mid)}.`);
+    out.push(`The best-known name you could afford: Creator ${f.c.id}, with ${count(f.c.followers)} followers. One post costs ${rupees(f.c.price)} and I expect ${count(f.views)} views, or ${each(f.c.price / f.views)} a view. At its middle estimate, this plan pays about ${each(p.spent / p.total.mid)}.`);
   }
   const next = p.missed.find(a => !a.doubtful && a !== f && options(a, p.brief).length);
   if (next) out.push(`Next in line: Creator ${next.c.id}, ${rupees(next.c.price)} a post for about ${count(next.views)} views.`);
   if (p.chosen.length === p.brief.maxCreators && p.brief.maxCreators <= 20) {
     const more = makePlan(data, { ...p.brief, maxCreators: p.brief.maxCreators * 2 });
-    if (more.total.mid > p.total.mid * 1.1) out.push(`I stopped at ${p.brief.maxCreators} creators, because each one takes work to manage. With ${more.chosen.length}, the same budget should bring about ${count(more.total.mid)} views. Say "up to ${more.chosen.length} creators" if you can handle that many.`);
+    if (more.total.mid > p.total.mid * 1.1) out.push(`I stopped at ${p.brief.maxCreators} creators, because each one takes work to manage. With ${more.chosen.length}, the same budget lifts the middle estimate to about ${count(more.total.mid)} views. Say "up to ${more.chosen.length} creators" if you can handle that many.`);
   }
   if (p.left >= 25000) out.push(`${rupees(p.left)} is unspent. The remaining options cost more than ₹${p.brief.maxPerView} for each expected view or broke the limits you set. Say "spend it all" to override me.`);
   return out;
 }
 
 const biggest = () => [...plan.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
-// The creators' own figures add up to less than the total, which a reader would otherwise take for a mistake.
-const hits = p => `If every post landed on its own middle figure, they would add up to only about ${count(p.chosen.reduce((s, a) => s + a.views * a.posts, 0))}. The rest is the chance that one or two go very big.`;
-// Said under the headline when its total is well above what the creators' middle figures add to.
-function gap(p) {
-  const sum = p.chosen.reduce((s, a) => s + a.views * a.posts, 0);
-  return p.total.mid > sum * 1.1 ? el("p", { textContent: `The creators' own middle figures add to only ${count(sum)}; the total is higher because some posts are likely to go far past their middle.` }) : null;
-}
+// Why the total is not the creators' separate figures added up.
+const hits = "One or two posts can go far past their usual, so the creators' separate figures do not add up to the total.";
+// The two figures for a whole plan, worded the same everywhere.
+const sure = t => `count on at least ${count(t.lo)} views (a 9 in 10 chance), with a middle estimate of ${count(t.mid)}`;
 function wrong(p) {
   const top = [...p.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
   const t = data.test;
   return [
     `Creator ${top.c.id} is expected to bring the most views. If their first post is below ${count(10 ** top.lo)} after three months, my forecast for them was wrong. Hold their second post, if any, until the first has had two weeks.`,
     `If the whole plan is under ${count(p.total.lo)} views three months after each post, treat my forecast as wrong. Bad luck alone should do that only about one time in ten.`,
-    `The total depends on big hits. ${hits(p)}`,
+    `The total depends on big hits. ${hits}`,
     `If real quotes differ from my simulated prices, the choice of creators can change. Get quotes before you commit.`,
     `I was tested once on ${t.creators.toLocaleString("en-IN")} creators I had never met. My error was ${Math.round(t.error_cut * 100)}% smaller than assuming each creator repeats their average, and ${Math.round(t.inside_80 * 100)}% of posts landed inside the range I gave. I predict views, not sales.`,
   ];
@@ -152,25 +160,28 @@ function draw(note) {
   const p = plan, memo = $("#memo");
   const kids = [];
   if (note) kids.push(el("p", { className: "changed", textContent: note }));
-  kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}”` }));
+  kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}” Budget now: ${rupees(p.brief.budget)}.` }));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: "No creator in my data fits these limits. Loosen one: try any language, a different topic, or a larger budget." }));
   } else {
-    kids.push(el("h1", { tabIndex: -1, textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
-      gap(p),
+    const changed = agents(p);
+    kids.push(el("h1", { tabIndex: -1, textContent: `Count on at least ${count(p.total.lo)} views (a 9 in 10 chance). The middle estimate is ${count(p.total.mid)}.` }),
+      el("p", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}.` }),
       el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
+      el("p", { textContent: `My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.` }),
+      el("div", { className: "top-act" }, ...(approved ? [el("strong", { textContent: "Approved." }), el("a", { href: "#done", textContent: "See the next steps" })]
+        : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])),
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
     // The strip is a picture only: narrow segments are too small to press, so the links are in the list below it.
     const strip = el("div", { className: "strip", ariaHidden: "true" });
-    const openRest = id => () => { const r = $("#rest"); if (r?.querySelector("#c" + id)) r.open = true; };
     p.chosen.forEach(a => {
       const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
       s.style.flex = `${a.cost} 1 0`; strip.append(s);
     });
     if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
     kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
-      el("ul", {}, ...p.chosen.map(a => el("li", {}, el("a", { href: "#c" + a.c.id, onclick: openRest(a.c.id), textContent: `Creator ${a.c.id}` }), `: ${rupees(a.cost)}`)), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
+      el("ul", {}, ...p.chosen.map(a => el("li", {}, el("a", { href: "#c" + a.c.id, textContent: `Creator ${a.c.id}` }), `: ${rupees(a.cost)}`)), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
     const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
     kids.push(el("h2", { textContent: "Whom to pay, and why" }),
       el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
@@ -180,13 +191,20 @@ function draw(note) {
       kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
     }
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
-    kids.push(el("h2", { textContent: "What each agent changed" }),
-      el("p", { className: "small", textContent: "I planned again without each one. Views are my own estimate." }),
-      el("ul", {}, ...agents(p).map(([name, what]) => el("li", {}, el("strong", { textContent: name + ": " }), what))),
-      el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
-      el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
-      el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p)));
-    if (approved) kids.push(el("div", { className: "done" }, el("strong", { textContent: "Approved." }),
+    const clash = settled(p), lost = gaveUp(p), held = p.chosen.filter(a => a.doubtful || a.trend === "cooling").length;
+    kids.push(el("h2", { textContent: "How sure, and why" }),
+      ul([`Agents: each one's effect, found by planning again without it.`,
+        held ? `Disagreements: ${plural(held, "creator")} held back for unusual numbers or a cooling topic.` : `Disagreements: ${clash.length === 1 && clash[0].startsWith("Forecast") ? "none in this plan" : "a creator was left out over a doubt"}.`,
+        `Given up: ${p.famous ? `Creator ${p.famous.c.id}, the best-known name you could afford` : lost.length ? "other creators and options" : "nothing notable"}.`,
+        `Wrong if: the whole plan gets under ${count(p.total.lo)} views.`]),
+      el("details", { id: "sure" }, el("summary", { textContent: "Show how sure, and why" }),
+        el("h2", { textContent: "What each agent changed" }),
+        el("p", { className: "small", textContent: "I planned again without each one. Views are my middle estimate." }),
+        el("ul", {}, ...changed.map(([name, what]) => el("li", {}, el("strong", { textContent: name + ": " }), what))),
+        el("h2", { textContent: "Where the evidence disagreed" }), ul(clash),
+        el("h2", { textContent: "What this plan gives up" }), ul(lost),
+        el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p))));
+    if (approved) kids.push(el("div", { className: "done", id: "done", tabIndex: -1 }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next:" }),
       el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))),
       el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
@@ -194,7 +212,7 @@ function draw(note) {
     else {
       // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
       const first = firstRound(data, p);
-      if (first) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} should bring about ${count(first.total.mid)} views. `,
+      if (first) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} has a middle estimate of ${count(first.total.mid)} views. `,
         el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(first.brief, ["cut the plan to a first round"]) })));
       kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
@@ -210,11 +228,24 @@ function draw(note) {
 }
 
 function chips() {
-  const f = plan.famous, big = plan.chosen[0];
-  const list = idea ? [["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", () => { idea = null; say("Kept as it was."); chips(); }]] : offer ? [["Yes, add them", () => accept()], ["No, keep the plan", () => { offer = null; say("Kept as it was."); chips(); }]] : [
-    f && [`Why not Creator ${f.c.id}?`], plan.brief.budget > 600000 && ["Cut the budget to ₹6,00,000"], ["Play it safer"],
-    big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Can we get 1 crore views?"], ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
-  showChips(list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
+  const button = ([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) });
+  const keepIt = () => { idea = offer = null; say("Kept as it was."); chips(); };
+  if (idea) return showChips([["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", keepIt]].map(button));
+  if (offer) return showChips([["Yes, add them", () => accept()], ["No, keep the plan", keepIt]].map(button));
+  const f = plan.famous, big = plan.chosen[0], odd = plan.chosen.some(a => a.doubtful);
+  // The few that fit this plan come first; the rest sit behind one button.
+  const all = [approved && ["Summarise this for my boss"], approved && ["How do we track the results?"], !approved && ["Should I wait?"],
+    f && [`Why not Creator ${f.c.id}?`], odd && ["Who is the riskiest?"], plan.brief.budget > 600000 ? ["Cut the budget to ₹6,00,000"] : ["What if I had 50% more?"],
+    ["Play it safer"], big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Can we get 1 crore views?"],
+    ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
+  const list = [...new Map(all.map(x => [x[0], x])).values()].map(button), rest = list.slice(4);
+  rest.forEach(b => { b.hidden = true; });
+  const more = el("button", { type: "button", textContent: "More questions", ariaExpanded: "false", onclick: () => {
+    const open = more.ariaExpanded !== "true";
+    more.ariaExpanded = String(open); more.textContent = open ? "Fewer questions" : "More questions";
+    rest.forEach(b => { b.hidden = !open; });
+  } });
+  showChips([...list.slice(0, 4), more, ...rest]);
 }
 function showChips(buttons) {
   const had = focusIn("#chips");
@@ -224,7 +255,18 @@ function showChips(buttons) {
 }
 
 function say(text, me) {
-  const p = el("p", { textContent: text, className: me ? "me" : "" });
+  const shown = new Set(plan?.chosen.map(a => a.c.id)), named = new Set();
+  const p = el("p", { className: me ? "me" : "" }, ...text.split(/(Creator \d{4})/).map(part => {
+    const id = /^Creator (\d{4})$/.exec(part)?.[1];
+    if (me || !shown.has(id)) return part;
+    named.add(id);
+    return el("a", { href: "#c" + id, textContent: part });
+  }));
+  // A reply about one creator marks their card.
+  if (!me) {
+    document.querySelectorAll(".pick.about").forEach(c => c.classList.remove("about"));
+    if (named.size === 1) { const card = $("#c" + [...named][0]); card?.classList.add("about"); if (card && $("#rest")?.contains(card)) $("#rest").open = true; }
+  }
   $("#talk").append(p);
   $("#talk").tabIndex = 0; // keyboard scrolling; set once it has content, so there is no empty tab stop
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
@@ -237,7 +279,7 @@ function compare(old, now, notes) {
   const gone = [...a].filter(x => !b.has(x)), came = [...b].filter(x => !a.has(x));
   const s = [`I ${and(notes)}.`];
   s.push(old.spent === now.spent && old.total.mid === now.total.mid ? "The plan stays the same."
-    : `Spend went from ${rupees(old.spent)} to ${rupees(now.spent)}, and expected views from ${count(old.total.mid)} to ${count(now.total.mid)}.`);
+    : `Spend went from ${rupees(old.spent)} to ${rupees(now.spent)}. The views to count on (9 in 10) went from ${count(old.total.lo)} to ${count(now.total.lo)}, and the middle estimate from ${count(old.total.mid)} to ${count(now.total.mid)}.`);
   if (gone.length) s.push(`Out: ${gone.map(x => "Creator " + x).join(", ")}.`);
   if (came.length) s.push(`In: ${came.map(x => "Creator " + x).join(", ")}.`);
   if (!gone.length && !came.length) { if (old.spent !== now.spent) s.push("Same creators, different amounts."); };
@@ -264,7 +306,7 @@ function change(asked, said) {
   if (getComputedStyle($("#reply-form")).position === "sticky" || !focusIn("#reply-form"))
     showHeadline();
 }
-const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)} for about ${count(plan.total.mid)} views.` : "No creator fits now.";
+const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)}: ${sure(plan.total)}.` : "No creator fits now.";
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
 // Undo takes back the approval first, then earlier changes.
 function undo() {
@@ -296,9 +338,9 @@ function reply(text, quiet) {
     if (/^no\b/i.test(text.trim())) { offer = null; say("Kept as it was."); return chips(); }
   }
   if (idea) {
-    const i = idea; idea = null;
+    const i = idea; idea = null; chips();
     if (/^(yes|ok|sure|do it|go)/i.test(text.trim())) return change(i.brief, i.note);
-    if (/^no\b/i.test(text.trim())) { say("Kept as it was."); return chips(); }
+    if (/^no\b/i.test(text.trim())) return say("Kept as it was.");
   }
   act(readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), text);
 }
@@ -345,17 +387,17 @@ function act(r, text) {
     const p = makePlan(data, r.brief);
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
-    if (!more && kept === plan.chosen.length && kept === p.chosen.length) return say(`That is what the plan already does: ${plural(kept, "creator")} for ${rupees(p.spent)}, expecting about ${count(p.total.mid)} views.`);
+    if (!more && kept === plan.chosen.length && kept === p.chosen.length) return say(`That is what the plan already does: ${plural(kept, "creator")} for ${rupees(p.spent)}. You can ${sure(p.total)}.`);
     idea = r;
-    const extra = more > 0 && p.total.mid > plan.total.mid ? ` Each extra view would cost about ${each(more / (p.total.mid - plan.total.mid))}, against ${each(plan.spent / plan.total.mid)} a view now.` : "";
-    say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)} and expect about ${count(p.total.mid)} views, against ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
+    const extra = more > 0 && p.total.mid > plan.total.mid ? ` Each extra view in the middle estimate would cost about ${each(more / (p.total.mid - plan.total.mid))}, against ${each(plan.spent / plan.total.mid)} a view now.` : "";
+    say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. You could ${sure(p.total)}, against at least ${count(plan.total.lo)} and a middle of ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
     p.dropped.forEach(d => say(`Creator ${d.id}, whom you asked for, would not be in that plan. ${d.why}`));
     return chips();
   }
   if (r.ask === "target") {
     r.views ??= plan.total.mid * r.lift;
     const now = chance(plan.chosen, r.views), odds = now > 0.95 ? "very likely" : now < 0.05 ? "very unlikely" : `about ${Math.round(now * 10) || 1} in 10`;
-    const start = `This plan expects ${count(plan.total.mid)} views. The chance of ${count(r.views)} or more is ${odds}.`;
+    const start = `This plan's middle estimate is ${count(plan.total.mid)} views. The chance of ${count(r.views)} or more is ${odds}.`;
     if (now >= 0.5) return say(start);
     const p = budgetFor(data, plan.brief, r.views);
     if (!p) return say(`${start} Even five times the budget would not make it the likely result, so I would lower the target.`);
@@ -367,7 +409,7 @@ function act(r, text) {
     const a = plan.chosen.find(x => x.c.id === r.id);
     if (!a) return say("That creator is not in the plan.");
     const rest = expect(plan.chosen.filter(x => x !== a)), floor = rest.mid + a.posts * 10 ** a.lo;
-    return say(`If Creator ${a.c.id} does badly, about ${count(10 ** a.lo)} views a post, I would still expect about ${count(floor)} in total, against ${count(plan.total.mid)} now. ` +
+    return say(`If Creator ${a.c.id} does badly, about ${count(10 ** a.lo)} views a post, my middle estimate for the total would be about ${count(floor)}, against ${count(plan.total.mid)} now. ` +
       (a.posts > 1 ? "Pay for the first post, wait two weeks, then decide on the second." : `The money at stake is ${rupees(a.cost)}.`));
   }
   if (r.ask === "topic") {
@@ -383,7 +425,7 @@ function act(r, text) {
   if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget unless you ask for them by name.`);
   if (r.ask === "summary") {
     const top = plan.chosen[0], odd = plan.chosen.filter(a => a.doubtful).length;
-    return say(`We would pay ${plural(plan.chosen.length, "creator")} ${rupees(plan.spent)} in total and expect about ${count(plan.total.mid)} views, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ` +
+    return say(`We would pay ${plural(plan.chosen.length, "creator")} ${rupees(plan.spent)} in total. We can ${sure(plan.total)}. ` +
       `The largest payment is ${rupees(top.cost)}. ${odd ? `${plural(odd, "creator")} need${odd === 1 ? "s" : ""} checking first. ` : ""}Prices are simulated, so real quotes come before any commitment. ${cautions(plan).join(" ")}`);
   }
   if (r.ask === "next") {
@@ -395,9 +437,9 @@ function act(r, text) {
   if (r.ask === "toosmall") return say(tooSmall(r.brief) || "That is too small to plan with.");
   if (r.ask === "dollars") return say(`The budget must be in rupees; I don't convert currencies. It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}".`);
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
-  if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits(plan)}`);
+  if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits}`);
   if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
-  if (r.ask === "total") return say(`About ${count(plan.total.mid)} in total, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits(plan)}`);
+  if (r.ask === "total") return say(`In total, ${sure(plan.total)}. Eight times in ten it should land between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
   if (r.ask === "track") return say(`Compare each post's views with the range on this page. If Creator ${biggest().c.id}'s first post stays under ${count(10 ** biggest().lo)} after three months, my forecast for them was wrong. For sales, give each creator their own link or code.`);
@@ -427,7 +469,7 @@ function act(r, text) {
   if (r.ask === "range") return say(`Because views really do swing that much. In my tests, the top of a creator's range was typically ${Math.round(data.test.typical_range_times)} times the bottom, and ${Math.round(data.test.inside_80 * 100)}% of posts landed inside. Say "play it safer" for steadier creators.`);
   if (r.ask === "topics") return say(`I don't have that topic. This plan uses ${names([...new Set(plan.chosen.map(a => a.topic))])}. Tell me which of those to leave out.`);
   if (r.ask === "rate" && r.each) return say(`For each likely view, at simulated prices: ${plan.chosen.map(a => `Creator ${a.c.id} ${each(a.cost / (a.views * a.posts))}`).join(", ")}.`);
-  if (r.ask === "rate") return say(`About ${each(plan.spent / plan.total.mid)} for each expected view, at simulated prices. I stop buying above ₹${plan.brief.maxPerView} a view.`);
+  if (r.ask === "rate") return say(`About ${each(plan.spent / plan.total.mid)} for each view in the middle estimate, at simulated prices. I stop buying above ₹${plan.brief.maxPerView} a view.`);
   if (r.ask === "when") return say("My forecasts count views about three months after a post, so judge the plan then. I have not tested how fast views arrive.");
   if (r.ask === "sales") return say("I can't predict sales, downloads or sign-ups. My data has only views. Give each creator their own link or code, and compare results per rupee after the first posts.");
   if (r.ask === "content") return say("I choose whom to pay and on which topic. I have not tested what they should say or when they should post, so I would leave that to the creator.");
@@ -450,7 +492,7 @@ function act(r, text) {
   if (r.ask === "case") {
     const m = mostFollowed(data, plan), best = [...plan.chosen].sort((a, b) => b.views * b.posts / b.cost - a.views * a.posts / a.cost)[0];
     return say(`The strongest single pick is Creator ${best.c.id}: ${count(best.views)} expected views a post for ${rupees(best.c.price)}. ` +
-      (m.total.mid ? `Paying the most-followed creators instead would bring about ${count(m.total.mid)} views, against ${count(plan.total.mid)} here. ` : "") + "The weak points are listed under \"What would prove me wrong\". Which creator bothers you most?");
+      (m.total.mid ? `Paying the most-followed creators instead has a middle estimate of ${count(m.total.mid)} views, against ${count(plan.total.mid)} here. ` : "") + "The weak points are listed under \"How sure, and why\". Which creator bothers you most?");
   }
   if (r.ask === "unspent") return say(plan.left >= 5000 ? `${rupees(plan.left)} is unspent, because the next best options cost more than ₹${plan.brief.maxPerView} a view or break a limit. Say "spend it all" to override me.` : "Nothing meaningful is left: the plan uses the budget.");
   if (r.ask === "names") return say("Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Nobody has been contacted. The project team holds the list that links each number to a channel.");
@@ -459,7 +501,7 @@ function act(r, text) {
   if (r.ask === "followed") {
     const m = mostFollowed(data, plan);
     if (!m.picks.length) return say("None of the most-followed creators fits this budget.");
-    return say(`Buying the most-followed creators who suit this goal would get ${plural(m.picks.length, "creator")} for ${rupees(m.spent)} and about ${count(m.total.mid)} views. This plan expects ${count(plan.total.mid)} for ${rupees(plan.spent)}.`);
+    return say(`Buying the most-followed creators who suit this goal would get ${plural(m.picks.length, "creator")} for ${rupees(m.spent)} with a middle estimate of ${count(m.total.mid)} views. This plan's is ${count(plan.total.mid)} for ${rupees(plan.spent)}.`);
   }
   if (r.ask === "sure") return say(wrong(plan).slice(-1)[0] + ` For this plan, that means ${count(plan.total.lo)} to ${count(plan.total.hi)} views.`);
   return guess(text);
@@ -540,4 +582,9 @@ addEventListener("focusin", e => {
     if (over > 0) scrollBy({ top: Math.min(over + 8, e.target.getBoundingClientRect().top), behavior: "instant" });
   });
 });
-addEventListener("beforeprint", () => { const r = $("#rest"); if (r) r.open = true; });
+// A link to a card inside the folded list has to open the list before the browser jumps to it.
+addEventListener("click", e => {
+  const id = e.target.closest?.('a[href^="#c"]')?.hash;
+  if (id && $("#rest " + id)) $("#rest").open = true;
+});
+addEventListener("beforeprint", () => document.querySelectorAll("#memo details").forEach(d => { d.open = true; }));

@@ -124,13 +124,15 @@ function draws(chosen) {
 }
 export function expect(chosen) {
   const sums = draws(chosen);
-  return { lo: sums[200], mid: sums[1000], hi: sums[1800] };
+  // The low figure is shown as "at least", so it is rounded down, never up.
+  const unit = 10 ** (Math.floor(Math.log10(sums[200] || 1)) - 1);
+  return { lo: Math.floor(sums[200] / unit) * unit, mid: sums[1000], hi: sums[1800] };
 }
 
 // How often the plan would reach a number of views, in the same draws.
 export const chance = (chosen, views) => draws(chosen).filter(s => s >= views).length / 2000;
 
-// The smallest budget, up to five times today's, whose plan is expected to reach a number of views.
+// The smallest budget, up to five times today's, whose plan has a middle estimate of at least a number of views.
 export function budgetFor(data, brief, views) {
   for (let k = 1.1; k <= 5; k *= 1.15) {
     const budget = Math.ceil(brief.budget * k / 50000) * 50000, p = makePlan(data, { ...brief, budget });
@@ -285,7 +287,7 @@ export function whyNot(data, plan, id) {
   const gone = plan.chosen.filter(x => !alt.chosen.some(y => y.c.id === x.c.id)).map(x => x.c.id);
   const change = alt.total.mid / plan.total.mid - 1;
   const cost = Math.abs(change) < 0.02 ? "about the same total views"
-    : `${Math.round(Math.abs(change) * 100)}% ${change < 0 ? "fewer" : "more"} expected views in total`;
+    : `a middle estimate ${Math.round(Math.abs(change) * 100)}% ${change < 0 ? "lower" : "higher"} for total views`;
   let text = `Creator ${id} costs ${rupees(c.price)} a post and I expect ${count(a.views)} views.`;
   if (reasons.length) text += ` What held me back: ${reasons.join("; ")}.`;
   text += gone.length ? ` Adding them would push out Creator ${gone.join(", ")} and give ${cost}.` : ` Adding them would give ${cost}.`;
@@ -306,8 +308,8 @@ export function firstRound(data, p) {
 // "Is this a good idea, or should I wait?"
 export function verdict(p, first) {
   if (!p.chosen.length) return ["I would wait. No creator in my data fits these limits."];
-  const out = [`The downside: about one time in ten I would expect the whole plan to bring under ${count(p.total.lo)} views for ${rupees(p.spent)}, against about ${count(p.total.mid)} expected.`];
-  if (first) out.push(`There is a smaller step: ${rupees(first.spent)} with ${first.chosen.length} creator${first.chosen.length === 1 ? "" : "s"}, for about ${count(first.total.mid)} views, or under ${count(first.total.lo)} one time in ten.`,
+  const out = [`The downside: about one time in ten I would expect the whole plan to bring under ${count(p.total.lo)} views for ${rupees(p.spent)}, against a middle estimate of ${count(p.total.mid)}.`];
+  if (first) out.push(`There is a smaller step: ${rupees(first.spent)} with ${first.chosen.length} creator${first.chosen.length === 1 ? "" : "s"}, with a middle estimate of ${count(first.total.mid)} views, or under ${count(first.total.lo)} one time in ten.`,
     "My recommendation: take that first round instead of waiting or committing it all. Decide on the rest after three months, which is when my forecast counts the views.");
   else out.push(`My recommendation: get real quotes first. Go ahead if ${count(p.total.lo)} views would still be acceptable for the money. If not, wait or cut the budget.`);
   const odd = flagged(first || p);
