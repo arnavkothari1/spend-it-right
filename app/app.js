@@ -68,7 +68,7 @@ function pickCard(a, max) {
   const ask = (label, text) => el("button", { type: "button", className: "quiet", textContent: label, ariaLabel: `${label} Creator ${a.c.id}`, onclick: () => askAbout(text) });
   return el("section", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
     el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
-      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : "Kept to one: topic cooling" }) : null),
+      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : a.insisted ? "Topic cooling" : "Kept to one: topic cooling" }) : null),
     el("div", {},
       el("h3", { textContent: `Creator ${a.c.id}` }),
       el("span", { className: "small", textContent: `${count(a.c.followers)} followers. ${langName[a.c.lang] || "Titles in " + a.c.lang[0].toUpperCase() + a.c.lang.slice(1)}.` }),
@@ -86,12 +86,14 @@ function askAbout(text) {
 
 function settled(p) {
   const out = [];
-  const held = p.chosen.filter(a => a.doubtful && a.cost <= p.brief.budget * 0.1);
+  const ours = p.chosen.filter(a => !a.insisted), asked = p.chosen.filter(a => a.insisted && (a.doubtful || a.trend === "cooling"));
+  const held = ours.filter(a => a.doubtful && a.cost <= p.brief.budget * 0.1);
   if (held.length) out.push(`${held.map(a => "Creator " + a.c.id).join(", ")}: the forecast says yes, but the numbers look unusual. I kept ${held.length === 1 ? "that" : "each"} to one small test post. An odd pattern is a reason to check, not proof of anything.`);
   const cut = p.missed.slice(0, 60).find(a => a.doubtful);
   if (cut) out.push(`Creator ${cut.c.id} could have made the plan on predicted views, but ${doubts(cut)[0]}. I put the money elsewhere.`);
-  const cool = p.chosen.filter(a => a.trend === "cooling");
+  const cool = ours.filter(a => a.trend === "cooling");
   if (cool.length) out.push(`${cool.map(a => "Creator " + a.c.id).join(", ")}: good forecast, cooling topic, so one post only.`);
+  if (asked.length) out.push(`${asked.map(a => "Creator " + a.c.id).join(", ")}: you asked for ${asked.length === 1 ? "this creator, so they are" : "these creators, so they are"} in despite unusual numbers or a cooling topic.`);
   if (!out.length) out.push("Forecast, trend and creator checks pointed the same way for everyone in this plan.");
   return out;
 }
@@ -148,9 +150,9 @@ function startOver() {
   const cancel = () => { box.replaceWith(button); button.focus(); };
   const no = el("button", { type: "button", textContent: "No, keep this plan", onclick: cancel });
   const box = el("div", { className: "confirm", role: "group", onkeydown: e => { if (e.key === "Escape") cancel(); } },
-    el("p", { id: "sure", textContent: "Start over? This plan, your changes and any approval will be erased." }), no,
+    el("p", { id: "sure-ask", textContent: "Start over? This plan, your changes and any approval will be erased." }), no,
     el("button", { type: "button", className: "quiet", textContent: "Yes, erase and start over", onclick: () => { forget(storage()); location.reload(); } }));
-  box.setAttribute("aria-labelledby", "sure");
+  box.setAttribute("aria-labelledby", "sure-ask");
   // Focus lands on "No", so a second Enter keeps the plan.
   button.onclick = () => { button.replaceWith(box); no.focus(); };
   return button;
@@ -191,10 +193,10 @@ function draw(note) {
       kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
     }
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
-    const clash = settled(p), lost = gaveUp(p), held = p.chosen.filter(a => a.doubtful || a.trend === "cooling").length;
+    const clash = settled(p), lost = gaveUp(p), held = p.chosen.filter(a => !a.insisted && (a.doubtful || a.trend === "cooling")).length;
     kids.push(el("h2", { textContent: "How sure, and why" }),
       ul([`Agents: each one's effect, found by planning again without it.`,
-        held ? `Disagreements: ${plural(held, "creator")} held back for unusual numbers or a cooling topic.` : `Disagreements: ${clash.length === 1 && clash[0].startsWith("Forecast") ? "none in this plan" : "a creator was left out over a doubt"}.`,
+        held ? `Disagreements: ${plural(held, "creator")} held back for unusual numbers or a cooling topic.` : `Disagreements: ${clash.length === 1 && clash[0].startsWith("Forecast") ? "none in this plan" : p.chosen.some(a => a.insisted && (a.doubtful || a.trend === "cooling")) ? "a doubt about a creator you asked for" : "a creator was left out over a doubt"}.`,
         `Given up: ${p.famous ? `Creator ${p.famous.c.id}, the best-known name you could afford` : lost.length ? "other creators and options" : "nothing notable"}.`,
         `Wrong if: the whole plan gets under ${count(p.total.lo)} views.`]),
       el("details", { id: "sure" }, el("summary", { textContent: "Show how sure, and why" }),
@@ -293,9 +295,10 @@ const tooSmall = brief => {
 
 function change(asked, said) {
   const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
+  idea = offer = null; // an unanswered suggestion or offer was priced against the plan being replaced
   if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
   const fromMemo = focusIn("#memo");
-  history.push(plan); approved = false; offer = null;
+  history.push(plan); approved = false;
   plan = makePlan(data, brief);
   draw(compare(old, plan, notes));
   if (fromMemo) focusHeadline();
@@ -311,7 +314,7 @@ function accept() { const id = offer; offer = null; change({ ...plan.brief, must
 // Undo takes back the approval first, then earlier changes.
 function undo() {
   const fromMemo = focusIn("#memo");
-  offer = null;
+  offer = idea = null;
   if (approved) {
     approved = false; draw(); say("Approval withdrawn.");
     if (fromMemo) $("#memo .act button").focus();
@@ -325,7 +328,7 @@ function undo() {
 function approve() {
   if (!plan.chosen.length) return say("There is nothing to approve yet.");
   const fromMemo = focusIn("#memo");
-  approved = true; draw(); say("Approved. Nothing has been sent or paid.");
+  approved = true; idea = offer = null; draw(); say("Approved. Nothing has been sent or paid.");
   $(".done").scrollIntoView({ block: "center" });
   if (fromMemo) $(".done button").focus({ preventScroll: true });
 }
@@ -548,6 +551,7 @@ async function begin(text) {
     return;
   }
   plan = makePlan(data, b);
+  history = []; approved = false; idea = offer = null; // a saved plan may have been restored while creators.json loaded
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
   draw(); scrollTo(0, 0); focusHeadline();
 }
