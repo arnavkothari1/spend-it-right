@@ -59,3 +59,5 @@ A rebuild on another computer therefore numbers creators differently.
 - Qwen3-4B, Apache 2.0, is the language-model baseline. It also wrote the replies we tested the planner on.
 - Kokoro-82M, Apache 2.0, reads the video's narration.
 - bge-small-en-v1.5 and onnxruntime-web, both MIT, run the second reader. See `app/model/README.md`.
+
+Licence texts for the third-party files in `app/model/` are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
