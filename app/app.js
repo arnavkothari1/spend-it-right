@@ -1,6 +1,6 @@
 import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, cautions, firstRound, verdict, explain, nextSteps, NAMES } from "./engine.js";
 import { meaning, wake } from "./understand.js";
-import { answer, readReply, question } from "./reader.js";
+import { answer, readReply, question, yesNo } from "./reader.js";
 import { save, load, forget } from "./saved.js";
 
 const $ = s => document.querySelector(s);
@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter(k => k !== null && k !== undefined));
   return n;
 };
-let data, plan, pending = null, offer = null, idea = null, history = [], approved = false;
+let data, plan, pending = null, offer = null, idea = null, history = [], approved = false, begun = false;
 const fail = text => { $("#error").textContent = text; };
 const loaded = fetch("creators.json").then(r => r.json()).then(d => {
   data = d;
@@ -336,14 +336,17 @@ function approve() {
 function reply(text, quiet) {
   if (!text.trim()) return;
   if (!quiet) say(text, true);
+  // Only a whole yes or no answers a pending offer or idea. Anything else drops it and is read normally.
+  const said = yesNo(text);
   if (offer) {
-    if (/^(yes|ok|sure|add|do it)/i.test(text.trim())) return accept();
-    if (/^no\b/i.test(text.trim())) { offer = null; say("Kept as it was."); return chips(); }
+    if (said === "yes") return accept();
+    offer = null; chips();
+    if (said === "no") return say("Kept as it was.");
   }
   if (idea) {
     const i = idea; idea = null; chips();
-    if (/^(yes|ok|sure|do it|go)/i.test(text.trim())) return change(i.brief, i.note);
-    if (/^no\b/i.test(text.trim())) return say("Kept as it was.");
+    if (said === "yes") return change(i.brief, i.note);
+    if (said === "no") return say("Kept as it was.");
   }
   act(readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), text);
 }
@@ -458,7 +461,7 @@ function act(r, text) {
     const list = r.topic ? [r.topic] : [...new Set(plan.chosen.map(a => a.topic))];
     return say(`${list.map(k => `${NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
   }
-  if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); return $("#startover").click(); }
+  if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); return $("#startover")?.click(); }
   if (r.ask === "wait") {
     const first = firstRound(data, plan);
     say(verdict(plan, first).join(" ") + (first ? " Shall I show that plan?" : ""));
@@ -480,6 +483,7 @@ function act(r, text) {
     const a = plan.chosen.find(x => x.c.id === r.id);
     if (!a) return reply(`Why not creator ${r.id}?`);
     return say(a.posts === 2 ? `Creator ${r.id} already has two posts. I count a second post as worth three quarters of the first, so a third would buy less than another creator does.`
+      : a.insisted ? `You asked for Creator ${r.id}, and creators added that way get one post.${a.doubtful ? ` Be careful: ${doubts(a)[0]}.` : a.trend === "cooling" ? " Be careful: their topic is cooling." : ""}`
       : a.doubtful ? `I would not. ${doubts(a)[0][0].toUpperCase() + doubts(a)[0].slice(1)}, so I kept Creator ${r.id} to one test post.`
       : a.trend === "cooling" ? `I would wait. Their topic is cooling, so see how the first post does before paying for another.`
       : `A second post would cost about ${rupees(Math.round(a.c.price * 0.9 / 5000) * 5000)}, and I found better uses for that money among the others.`);
@@ -536,6 +540,7 @@ function invalid(on) {
 
 async function begin(text) {
   fail(""); invalid(false);
+  begun = true; // a goal typed while creators.json loads wins over the saved plan
   try { await loaded; } catch { return noData(); }
   const b = answer(pending, text);
   const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
@@ -551,14 +556,13 @@ async function begin(text) {
     return;
   }
   plan = makePlan(data, b);
-  history = []; approved = false; idea = offer = null; // a saved plan may have been restored while creators.json loaded
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
   draw(); scrollTo(0, 0); focusHeadline();
 }
 // Bring back the saved plan. If it can't be read or planned, the start page stays.
 loaded.then(() => {
   const s = load(storage());
-  if (!s || plan) return;
+  if (!s || begun) return;
   try { history = s.history.map(b => makePlan(data, b)); plan = makePlan(data, s.brief); }
   catch { history = []; plan = undefined; return forget(storage()); }
   approved = s.approved === true && s.signature === signature(plan) && plan.chosen.length > 0;

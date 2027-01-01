@@ -330,7 +330,7 @@ export function explain(p, a, data) {
   const times = 10 ** a.width, usual = data.test.typical_range_times;
   out.push(`The range, ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post, is where I expect a post to land eight times in ten, with ${count(a.views)} in the middle.`,
     `The top is ${+times.toPrecision(2)} times the bottom, ${times > usual * 1.2 ? "wider than" : times < usual * 0.8 ? "narrower than" : "close to"} the ${Math.round(usual)} times that was typical in my tests. It is wide because posts differ a lot in views and I can't tell beforehand which will do well. I have ${a.c.n <= 6 ? "only " : ""}${a.c.n} earlier posts of theirs to go on.`);
-  if (a.trend === "cooling") out.push("Their topic has been cooling, so I kept this to one post.");
+  if (a.trend === "cooling") out.push(a.insisted ? "Their topic has been cooling, so be careful. They have one post because you asked for them, and creators added that way get one." : "Their topic has been cooling, so I kept this to one post.");
   if (a.c.check.length) out.push(`Check before paying: ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
   return out.join(" ");
 }

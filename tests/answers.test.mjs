@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { explain, firstRound, makePlan, nextSteps, verdict } from "../app/engine.js";
-import { readGoal, readReply } from "../app/reader.js";
+import { readGoal, readReply, yesNo } from "../app/reader.js";
 import { forget, load, save } from "../app/saved.js";
 
 const data = JSON.parse(fs.readFileSync(new URL("../app/creators.json", import.meta.url)));
@@ -52,4 +52,19 @@ test("unavailable or damaged storage is ignored", () => {
     s.m.set("spend-it-right.plan", bad);
     assert.equal(load(s), null, bad);
   }
+});
+
+test("only a whole reply accepts or turns down a suggestion", () => {
+  for (const t of ["yes", " Yes! ", "ok", "okay", "sure", "please", "do it", "go ahead", "go", "add them", "add her", "add him", "yes please add them", "Yes, change it"])
+    assert.equal(yesNo(t), "yes", t);
+  for (const t of ["no", "No.", "nope", "no thanks", "no, thank you", "No, keep the plan"]) assert.equal(yesNo(t), "no", t);
+  for (const t of ["add creator 0456", "okay but cut the budget to 6 lakh", "go with 5 creators", "no comedy", "no more than 1 lakh each", "yesterday", "nothing", ""])
+    assert.equal(yesNo(t), null, t);
+});
+test("a creator asked for by name is not said to be held to one post for cooling", () => {
+  const a = { ...plan.chosen[0], insisted: true, posts: 1, trend: "cooling" };
+  const text = explain(plan, a, data);
+  assert.match(text, /You asked for this creator.*cooling, so be careful.*because you asked for them/);
+  assert.doesNotMatch(text, /so I kept this/);
+  assert.match(explain(plan, { ...a, insisted: false }, data), /so I kept this to one post/);
 });
