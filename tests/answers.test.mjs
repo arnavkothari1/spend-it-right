@@ -55,7 +55,8 @@ test("unavailable or damaged storage is ignored", () => {
 });
 
 test("only a whole reply accepts or turns down a suggestion", () => {
-  for (const t of ["yes", " Yes! ", "ok", "okay", "sure", "please", "do it", "go ahead", "go", "add them", "add her", "add him", "yes please add them", "Yes, change it"])
+  for (const t of ["yes", " Yes! ", "ok", "okay", "sure", "please", "do it", "go ahead", "go", "add them", "add her", "add him", "yes please add them", "Yes, change it",
+    "yes, go ahead and add them", "yes, go for it", "go for it", "ok sounds good", "yes, add them anyway", "yes, do that", "yes change the plan", "yes, show me that plan"])
     assert.equal(yesNo(t), "yes", t);
   for (const t of ["no", "No.", "nope", "no thanks", "no, thank you", "No, keep the plan"]) assert.equal(yesNo(t), "no", t);
   for (const t of ["add creator 0456", "okay but cut the budget to 6 lakh", "go with 5 creators", "no comedy", "no more than 1 lakh each", "yesterday", "nothing", ""])
