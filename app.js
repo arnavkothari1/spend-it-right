@@ -1,4 +1,4 @@
-import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, NAMES } from "./engine.js";
+import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, cautions, NAMES } from "./engine.js";
 import { meaning, wake } from "./understand.js";
 import { answer, readReply, question } from "./reader.js";
 
@@ -9,10 +9,13 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 let data, plan, pending = null, offer = null, idea = null, history = [], approved = false;
+const fail = text => { $("#error").textContent = text; };
 const loaded = fetch("creators.json").then(r => r.json()).then(d => {
   data = d;
   $("#today").textContent = new Date(d.today + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 });
+const noData = () => fail("I couldn't load the creator data, so I can't draft a plan. Check your connection and reload the page.");
+loaded.catch(noData);
 
 const names = ts => ts.map(t => NAMES[t]).join(", ").replace(/, ([^,]*)$/, " and $1");
 const langName = { "indian-latin": "Hindi or English, Indian titles", latin: "Titles in Latin script" };
@@ -24,7 +27,7 @@ function assumptions(b) {
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
   if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
   else if (b.market === "india") s.push("favoured creators whose titles suggest an Indian audience");
-  if (b.maxPay) s.push(`paid nobody more than ${rupees(b.maxPay)}`);
+  if (b.maxPay) s.push(`paid nobody more than ${rupees(b.maxPay)}${b.must.length ? " unless you asked for them by name" : ""}`);
   const out = [s.join(", ").replace(/, ([^,]*)$/, ", and $1") + "."];
   if (b.cannot.length) out.push(`My data can't pick out ${b.cannot.join(" or ")}, so I did not filter on that.`);
   if (b.aim) out.push(`You mentioned ${b.aim}. I can only plan for views.`);
@@ -45,7 +48,7 @@ function pickCard(a, max) {
   const d = doubts(a);
   return el("section", { className: "pick", id: "c" + a.c.id },
     el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
-      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? "Kept small: unusual numbers" : "Kept to one: topic cooling" }) : null),
+      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : "Kept to one: topic cooling" }) : null),
     el("div", {},
       el("h3", { textContent: `Creator ${a.c.id}` }),
       el("span", { className: "small", textContent: `${count(a.c.followers)} followers. ${langName[a.c.lang] || "Titles in " + a.c.lang[0].toUpperCase() + a.c.lang.slice(1)}.` }),
@@ -57,7 +60,7 @@ function pickCard(a, max) {
 
 function settled(p) {
   const out = [];
-  const held = p.chosen.filter(a => a.doubtful);
+  const held = p.chosen.filter(a => a.doubtful && a.cost <= p.brief.budget * 0.1);
   if (held.length) out.push(`${held.map(a => "Creator " + a.c.id).join(", ")}: the forecast says yes, but the numbers look unusual. I kept ${held.length === 1 ? "that" : "each"} to one small test post. An odd pattern is a reason to check, not proof of anything.`);
   const cut = p.missed.slice(0, 60).find(a => a.doubtful);
   if (cut) out.push(`Creator ${cut.c.id} could have made the plan on predicted views, but ${doubts(cut)[0]}. I put the money elsewhere.`);
@@ -96,6 +99,11 @@ function gaveUp(p) {
 const biggest = () => [...plan.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
 // The creators' own figures add up to less than the total, which a reader would otherwise take for a mistake.
 const hits = p => `If every post landed on its own middle figure, they would add up to only about ${count(p.chosen.reduce((s, a) => s + a.views * a.posts, 0))}. The rest is the chance that one or two go very big.`;
+// Said under the headline when its total is well above what the creators' middle figures add to.
+function gap(p) {
+  const sum = p.chosen.reduce((s, a) => s + a.views * a.posts, 0);
+  return p.total.mid > sum * 1.1 ? el("p", { textContent: `The creators' own middle figures add to only ${count(sum)}; the total is higher because some posts are likely to go far past their middle.` }) : null;
+}
 function wrong(p) {
   const top = [...p.chosen].sort((a, b) => b.views * b.posts - a.views * a.posts)[0];
   const t = data.test;
@@ -118,6 +126,7 @@ function draw(note) {
       el("p", { textContent: "No creator in my data fits these limits. Loosen one: try any language, a different topic, or a larger budget." }));
   } else {
     kids.push(el("h1", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
+      gap(p),
       el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
     const strip = el("div", { className: "strip" });
@@ -156,6 +165,8 @@ function draw(note) {
     }
   }
   if (!p.chosen.length && history.length) kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Undo last change", onclick: undo })));
+  // Straight after the headline block, so a broken limit is never far down the page.
+  kids.splice(kids.findIndex(k => k?.tagName === "H1") + 1, 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
   memo.replaceChildren(...kids.filter(Boolean));
   chips();
 }
@@ -201,6 +212,7 @@ function change(asked, said) {
   const note = compare(old, plan, notes);
   draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
   if (failed.length) say(failed.join(" "));
+  cautions(plan).forEach(t => say(t));
   $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
@@ -269,6 +281,7 @@ function act(r, text) {
     idea = r;
     const extra = more > 0 && p.total.mid > plan.total.mid ? ` Each extra view would cost about ${each(more / (p.total.mid - plan.total.mid))}, against ${each(plan.spent / plan.total.mid)} a view now.` : "";
     say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)} and expect about ${count(p.total.mid)} views, against ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
+    p.dropped.forEach(d => say(`Creator ${d.id}, whom you asked for, would not be in that plan. ${d.why}`));
     return chips();
   }
   if (r.ask === "target") {
@@ -299,11 +312,11 @@ function act(r, text) {
   if (r.ask === "newproduct") return say("Press Start over on the plan and tell me about the new product. The creators who suit it will be different, so I would not bend this plan to fit.");
   if (r.ask === "fixedviews") return say(`I can't set views, only forecast them. ${r.id && plan.chosen.some(a => a.c.id === r.id) ? `For Creator ${r.id} I expect ${count(plan.chosen.find(a => a.c.id === r.id).views)} a post. ` : ""}To expect more in total, raise the budget, or give me a target such as "can we get 1 crore views?"`);
   if (r.ask === "agents") return say(agents(plan).map(([n, w]) => `${n}: ${w}`).join(" "));
-  if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget.`);
+  if (r.ask === "how") return say(`I looked at ${plan.pool.length.toLocaleString("en-IN")} creators who fit your goal. For each I forecast the next post, marked it down for a loose match or odd numbers, and then found the split of ${rupees(plan.brief.budget)} with the most expected value. No one gets more than ${Math.round(plan.brief.maxShare * 100)}% of the budget unless you ask for them by name.`);
   if (r.ask === "summary") {
     const top = plan.chosen[0], odd = plan.chosen.filter(a => a.doubtful).length;
     return say(`We would pay ${plural(plan.chosen.length, "creator")} ${rupees(plan.spent)} in total and expect about ${count(plan.total.mid)} views, most likely between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ` +
-      `The largest payment is ${rupees(top.cost)}. ${odd ? `${plural(odd, "creator")} need${odd === 1 ? "s" : ""} checking first. ` : ""}Prices are simulated, so real quotes come before any commitment.`);
+      `The largest payment is ${rupees(top.cost)}. ${odd ? `${plural(odd, "creator")} need${odd === 1 ? "s" : ""} checking first. ` : ""}Prices are simulated, so real quotes come before any commitment. ${cautions(plan).join(" ")}`);
   }
   if (r.ask === "next") {
     const more = plan.missed.filter(a => !a.doubtful && options(a, plan.brief).length).slice(0, 3);
@@ -368,7 +381,7 @@ function act(r, text) {
   if (r.ask === "unspent") return say(plan.left >= 5000 ? `${rupees(plan.left)} is unspent, because the next best options cost more than ₹${plan.brief.maxPerView} a view or break a limit. Say "spend it all" to override me.` : "Nothing meaningful is left: the plan uses the budget.");
   if (r.ask === "names") return say("I keep creators anonymous, and nobody has been contacted. The project team holds the private list that links each number to a channel.");
   if (r.ask === "prices") return say("The prices are simulated from each creator's followers and usual views. Nobody has quoted them. Get real quotes, then tell me to drop anyone who costs too much.");
-  if (r.ask === "assumptions") return say(assumptions(plan.brief) + ` I kept any one creator to ${Math.round(plan.brief.maxShare * 100)}% of the budget and the plan to ${plan.brief.maxCreators} creators.`);
+  if (r.ask === "assumptions") return say(assumptions(plan.brief) + ` I kept any one creator to ${Math.round(plan.brief.maxShare * 100)}% of the budget and the plan to ${plan.brief.maxCreators} creators, except where you asked for someone by name.`);
   if (r.ask === "followed") {
     const m = mostFollowed(data, plan);
     if (!m.picks.length) return say("None of the most-followed creators fits this budget.");
@@ -384,7 +397,7 @@ async function guess(text) {
   const slow = setTimeout(() => say("One moment, I'm reading that more closely."), 700);
   const m = await meaning("replies", text);
   clearTimeout(slow);
-  if (!m) return say(HELP);
+  if (!m) return say("My extra sentence reader isn't available, so I can only follow simpler wording. " + HELP);
   const [first] = m.list, [kind, act] = m.acts[first.name];
   if (first.name === "other") return say(HELP);
   if (first.name === "approve" && first.p >= 0.35) return say("Say \"approve\" when you are happy with the plan. Then get real quotes and check any flagged creators. I don't contact or pay anyone.");
@@ -396,7 +409,8 @@ async function guess(text) {
 }
 
 async function begin(text) {
-  await loaded;
+  fail("");
+  try { await loaded; } catch { return noData(); }
   const b = answer(pending, text);
   const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
   hints.replaceChildren();
@@ -405,6 +419,7 @@ async function begin(text) {
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
     if (q.need === "goal") {
       const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
+      if (!m && pending?.goal === b.goal) fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
       if (m && pending?.goal === b.goal) hints.replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
     }
     return;
@@ -413,10 +428,14 @@ async function begin(text) {
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false;
   draw(); scrollTo(0, 0);
 }
-$("#goal-form").addEventListener("submit", e => { e.preventDefault(); if ($("#goal").value.trim()) begin($("#goal").value); });
+$("#goal-form").addEventListener("submit", e => { e.preventDefault();
+  if ($("#goal").value.trim()) return begin($("#goal").value);
+  fail(pending ? "Type your answer first." : "Type what you are launching and your budget, for example: a sunscreen for college students, ₹10 lakh.");
+  $("#goal").focus();
+});
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
-if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500));
+if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500), () => {});
 addEventListener("beforeprint", () => { const r = $("#rest"); if (r) r.open = true; });
