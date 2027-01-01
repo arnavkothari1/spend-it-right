@@ -115,9 +115,10 @@ const FOR_CREATORS = new RegExp(`\\b(?:${SEVERAL} (?:creators?|influencers?|yout
 // The goal after answering a question. A different product given with the budget replaces the old one.
 export function answer(pending, text) {
   if (!pending) return readGoal(text);
-  const rest = text.replace(FOR_CREATORS, " "), fresh = readGoal(rest), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
+  const rest = pending.need === "budget" ? text.replace(FOR_CREATORS, " ") : text, fresh = readGoal(rest), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
   const replaced = pending.need === "budget" && fresh.product && !main(fresh).some(k => main(readGoal(pending.goal)).includes(k));
   let b = replaced ? fresh : readGoal(pending.goal + ". " + rest);
+  if (!replaced) b.goal = `${pending.goal}. ${text}`.trim();      // the plan page quotes it
   if (pending.need === "budget") b.budget = money(text) || b.budget || money("₹" + text.replace(/[₹,\s]/g, ""));
   if (rest !== text) b = { ...(readReply(text, b).brief || b), budget: b.budget };
   return b;
@@ -419,7 +420,8 @@ function understood(text, brief, order) {
   }
   const part = /\bhal(f|ve)\b/.test(t) ? 0.5 : /\bdouble\b|\btwice\b/.test(t) ? 2 : /\btriple\b/.test(t) ? 3 : /\bquarter\b/.test(t) ? 0.25 : null;
   if (part && !money(text)) return { brief: { ...b, budget: Math.round(b.budget * part) }, note: ["changed the budget"] };
-  if (/\b(extra|more|additional|on top)\b/.test(t) && money(text) && !/^(cut|reduce)|\bto (rs\.?|₹)?\s*\d/.test(t)) return { brief: { ...b, budget: b.budget + money(text) }, note: ["added to the budget"] };
+  // "5 lakh, not more" states the budget; it adds nothing.
+  if (/\b(extra|more|additional|on top)\b/.test(t.replace(/\b(not|no|nothing) more\b/g, "")) && money(text) && !/^(cut|reduce)|\bto (rs\.?|₹)?\s*\d/.test(t)) return { brief: { ...b, budget: b.budget + money(text) }, note: ["added to the budget"] };
   const amount = money(text), by = t.match(/(cut|reduce|increase|raise|lower)\b.*\bby\b|\b(add) (?:another|an extra|more|in)?\b/);
   const pct = t.match(/(\d+)\s*(%|percent)/);
   const more = t.match(/(\d+)\s*(?:%|percent) (more|extra|less|fewer)/);
@@ -443,12 +445,16 @@ function understood(text, brief, order) {
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
   if (/safer|less risk|(lower|reduce|cut|minimi[sz]e|avoid) (the )?risk|more (certain|reliable)|play it safe|too risky/.test(t)) { b.care = "safe"; notes.push("favoured steadier creators"); }
   if (/bolder|take more risk|bigger bets/.test(t)) { b.care = "balanced"; b.maxShare = 0.45; notes.push("allowed bigger bets"); }
-  const tiny = /(too many|no|not|never|don't|avoid|without|fewer|less|drop|remove)\b.*\b(small|micro|tiny|unknown)/.test(t);
+  const tiny = /(too many|no|not|never|don't|avoid|without|fewer|less|drop|remove)\b[^,.;!?]*?\b(small|micro|tiny|unknown)/.test(t);
+  const small = !tiny && /small(er)? creators|(niche|newer|new|upcoming) (creators|influencers)|micro|rising|unknown|less famous/.test(t);
   if (tiny) { b.minFollowers = 200000; b.maxFollowers = null; notes.push("kept to creators with at least 2 lakh followers"); }
-  else if (/small(er)? creators|(niche|newer|new|upcoming) (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
+  else if (small) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
   if (/any size/.test(t)) { b.maxFollowers = b.minFollowers = null; notes.push("allowed creators of any size"); }
   if (/big(ger)? (names?|creators)|only famous|(?<!less )famous (creators|names|influencers|ones)|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) {
-    if (/\b(too many|no|not(?! (only|just))|never|don't|avoid|without|fewer|less|drop|remove|skip|stop)\b.*\b(big|larger|famous|well.known|popular)/.test(t)) { b.maxFollowers = 1000000; b.minFollowers = null; notes.push("kept to creators with up to 10 lakh followers"); }
+    if (/\b(too many|no|not(?! (only|just))|never|don't|avoid|without|fewer|less|drop|remove|skip|stop)\b[^,.;!?]*?\b(big|larger|famous|well.known|popular)/.test(t)) {
+      // "No famous ones, unknown creators please" keeps the tighter limit just set.
+      if (!small) { b.maxFollowers = 1000000; b.minFollowers = null; notes.push("kept to creators with up to 10 lakh followers"); }
+    }
     else { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
   }
   if (/spend (it )?all|whole budget|use (all|everything)|full budget/.test(t)) { b.maxPerView = 1000; notes.push("stopped holding money back"); }
