@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<a class="skip" href="#main">Skip to main content</a>
+<a class="skip" href="#reply" id="skip-reply" hidden>Skip to the reply box</a>
+<main id="main" tabindex="-1">
   <section id="start">
     <h1>Tell me what you are launching.</h1>
     <p class="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
@@ -27,7 +29,7 @@
   <article id="memo" hidden></article>
 </main>
 <form id="reply-form" hidden>
-  <div id="talk" role="log" aria-live="polite"></div>
+  <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
   <div id="chips"></div>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
