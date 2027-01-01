@@ -19,3 +19,12 @@ for (const [theme, t] of Object.entries({ light, dark })) {
     }
   });
 }
+
+// Labels on the budget segments (WCAG 1.4.3). The label colours are written out in style.css, not as variables.
+for (const [theme, t, on12, on34] of [["light", light, "#fff", "#13242b"], ["dark", dark, "#0e181c", "#e6eef0"]]) {
+  test(`${theme} theme: segment labels reach 4.5:1`, () => {
+    for (const [text, names] of [[on12, ["s1", "s2"]], [on34, ["s3", "s4"]]]) for (const name of names) {
+      assert.ok(ratio(text, t[name]) >= 4.5, `${text} on --${name}: ${ratio(text, t[name]).toFixed(2)}`);
+    }
+  });
+}
