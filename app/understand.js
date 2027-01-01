@@ -30,6 +30,8 @@ export function wake() {
   return ready ||= (async () => {
     const [ort, words, heads] = await Promise.all([import(HOME + "ort.wasm.min.mjs"),
       fetch(HOME + "vocab.txt").then(r => r.text()), fetch(HOME + "heads.json").then(r => r.json())]);
+    // A missing file comes back as an error page, which would read as a vocabulary and give nonsense.
+    if (words.split("\n")[101]?.trimEnd() !== "[CLS]") throw new Error("vocab.txt is missing or damaged");
     ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = HOME;
     const net = await ort.InferenceSession.create(HOME + "sentences.onnx", { executionProviders: ["wasm"] });
     const vocab = new Map(words.split("\n").map((w, i) => [w.trimEnd(), i]));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { choose, honest, makePlan, options, smallest, whyNot } from "../app/engine.js";
+import { cautions, choose, honest, makePlan, options, smallest, whyNot } from "../app/engine.js";
 import { money, question, readGoal, readReply } from "../app/reader.js";
 
 const data = JSON.parse(fs.readFileSync(new URL("../app/creators.json", import.meta.url)));
@@ -82,4 +82,17 @@ test("a creator who cannot be added is never reported as added", () => {
   assert.deepEqual([swap.notes, swap.brief], [[], plan.brief]);
   const id = plan.missed.find(a => a.c.price < 2e5).c.id, some = ask(`add creator ${id} and creator 9999`);
   assert.deepEqual([some.brief.must, some.notes, some.failed.length], [[id], [`made sure Creator ${id} is in`], 1]);
+});
+
+test("an insisted creator may pass a limit but not the budget, and the plan says which", () => {
+  const brief = { ...readGoal("sunscreen for college students, ₹10 lakh"), maxPay: 20000 };
+  const dear = makePlan(data, brief).pool.filter(a => a.c.price > 20000 && a.c.price <= brief.budget).sort((x, y) => y.c.price - x.c.price)[0];
+  const plan = makePlan(data, { ...brief, must: [dear.c.id] });
+  assert.ok(plan.chosen.some(a => a.c.id === dear.c.id) && plan.spent <= brief.budget);
+  assert.match(cautions(plan).join(" "), new RegExp(`Creator ${dear.c.id}.*above your limit of ₹20,000`));
+  assert.deepEqual(cautions(makePlan(data, brief)), []);
+
+  const cut = makePlan(data, { ...brief, budget: dear.c.price - 5000, must: [dear.c.id] });
+  assert.ok(cut.spent <= cut.brief.budget && !cut.chosen.some(a => a.c.id === dear.c.id));
+  assert.match(cautions(cut).join(" "), new RegExp(`Creator ${dear.c.id}, but they are not in this plan.*more than is left`));
 });

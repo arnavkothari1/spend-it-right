@@ -147,10 +147,17 @@ export function makePlan(data, brief, off) {
     if (a && (!brief.maxFollowers || c.followers <= brief.maxFollowers) && (!brief.minFollowers || c.followers >= brief.minFollowers)) pool.push(a);
   }
   // Creators the manager insists on are paid for first; the rest of the budget is then optimised.
+  // Their request may pass a price or spending limit, which is then recorded to be said, but never the budget.
   const kept = [];
   let left = brief.budget;
   for (const a of pool.filter(a => must.has(a.c.id))) {
-    if (a.c.price <= left) { kept.push({ ...a, posts: 1, cost: a.c.price, insisted: true }); left -= a.c.price; }
+    const cost = a.c.price;
+    if (cost > left) continue;
+    const over = [], cap = a.doubtful ? 0.1 : brief.maxShare;
+    if (cost / a.views > brief.maxPerView) over.push(`${each(cost / a.views)} for each expected view is above my ceiling of ₹${brief.maxPerView}`);
+    if (brief.maxPay && cost > brief.maxPay) over.push(`${rupees(cost)} is above your limit of ${rupees(brief.maxPay)} for one creator`);
+    if (cost > brief.budget * cap) over.push(`${rupees(cost)} is above ${Math.round(cap * 100)}% of the budget, my cap for one creator${a.doubtful ? " with unusual numbers" : ""}`);
+    kept.push({ ...a, posts: 1, cost, insisted: true, over }); left -= cost;
   }
   const rest = pool.filter(a => !must.has(a.c.id)).sort((x, y) => y.worth / y.c.price - x.worth / x.c.price);
   // Best value per rupee and best outright: enough candidates for the exact step to choose from.
@@ -161,8 +168,19 @@ export function makePlan(data, brief, off) {
   const ids = new Set(chosen.map(a => a.c.id));
   const missed = pool.filter(a => !ids.has(a.c.id)).sort((x, y) => y.worth - x.worth);
   const famous = pool.filter(a => !ids.has(a.c.id) && a.c.price <= brief.budget).sort((x, y) => y.c.followers - x.c.followers)[0] || null;
-  return { brief, chosen, spent, left: brief.budget - spent, pool, missed, famous,
+  const dropped = [...must].filter(id => !ids.has(id)).map(id => ({ id, why: pool.some(a => a.c.id === id)
+    ? `One post costs ${rupees(pool.find(a => a.c.id === id).c.price)}, more than is left of the ${rupees(brief.budget)} budget.`
+    : whyNot(data, { brief, chosen: [] }, id).text }));
+  return { brief, chosen, spent, left: brief.budget - spent, pool, missed, famous, dropped,
            total: chosen.length ? expect(chosen) : { lo: 0, mid: 0, hi: 0 } };
+}
+
+// What the manager must be told about the creators they insisted on.
+export function cautions(p) {
+  const out = p.chosen.filter(a => a.over?.length).map(a => `You asked for Creator ${a.c.id}, so this plan goes past a limit: ${a.over.join("; ")}.`);
+  const named = p.chosen.filter(a => a.insisted).length;
+  if (named > p.brief.maxCreators) out.push(`You asked for ${named} creators by name, more than the limit of ${p.brief.maxCreators}.`);
+  return [...out, ...p.dropped.map(d => `You asked for Creator ${d.id}, but they are not in this plan. ${d.why}`)];
 }
 
 // The smallest budget that gets any plan under these limits, from the creators' prices.
