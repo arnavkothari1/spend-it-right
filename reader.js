@@ -127,7 +127,7 @@ export function answer(pending, text) {
 // A whole reply of yes or no to a pending suggestion. "okay but cut the budget" is neither.
 export function yesNo(text) {
   const t = text.trim();
-  if (/^((yes|ok|okay|sure|please|do it|go ahead|go|add them|add her|add him|change it)[\s,.!]*)+$/i.test(t)) return "yes";
+  if (/^((yes|ok|okay|sure|please|(and )?(do (it|that)|go ahead|go for it|go|add (them|her|him)( anyway)?|change (it|the plan)|show me that plan)|sounds good)\b[\s,.!]*)+$/i.test(t)) return "yes";
   return /^no(pe)?([\s,.!]+(no|thanks|thank you|keep (the|this) plan))*[\s.!]*$/i.test(t) ? "no" : null;
 }
 

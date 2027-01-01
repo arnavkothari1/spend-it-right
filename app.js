@@ -337,7 +337,7 @@ function reply(text, quiet) {
   if (!text.trim()) return;
   if (!quiet) say(text, true);
   // Only a whole yes or no answers a pending offer or idea. Anything else drops it and is read normally.
-  const said = yesNo(text);
+  const said = yesNo(text), waiting = offer || idea;
   if (offer) {
     if (said === "yes") return accept();
     offer = null; chips();
@@ -348,7 +348,10 @@ function reply(text, quiet) {
     if (said === "yes") return change(i.brief, i.note);
     if (said === "no") return say("Kept as it was.");
   }
-  act(readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), text);
+  const r = readReply(text, plan.brief, plan.chosen.map(a => a.c.id));
+  // A loose answer to a suggestion must not approve the plan it was meant to change.
+  if (waiting && r.approve && !/approv/i.test(text)) return say("I did not understand that as an answer, so the plan is unchanged and not approved.");
+  act(r, text);
 }
 
 function act(r, text) {
@@ -374,6 +377,7 @@ function act(r, text) {
     if (!id) return say("Tell me the creator's number and I'll price the swap.");
     const a = whyNot(data, plan, id);
     offer = a.offer || null;
+    if (offer) idea = null; // the latest suggestion wins
     say(a.text + (a.offer ? " Shall I add them anyway?" : ""));
     return chips();
   }
@@ -394,7 +398,7 @@ function act(r, text) {
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
     if (!more && kept === plan.chosen.length && kept === p.chosen.length) return say(`That is what the plan already does: ${plural(kept, "creator")} for ${rupees(p.spent)}. You can ${sure(p.total)}.`);
-    idea = r;
+    idea = r; offer = null;
     const extra = more > 0 && p.total.mid > plan.total.mid ? ` Each extra view in the middle estimate would cost about ${each(more / (p.total.mid - plan.total.mid))}, against ${each(plan.spent / plan.total.mid)} a view now.` : "";
     say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. You could ${sure(p.total)}, against at least ${count(plan.total.lo)} and a middle of ${count(plan.total.mid)} now. ${kept} of today's ${plan.chosen.length} would stay.${extra} Shall I change the plan?`);
     p.dropped.forEach(d => say(`Creator ${d.id}, whom you asked for, would not be in that plan. ${d.why}`));
@@ -407,7 +411,7 @@ function act(r, text) {
     if (now >= 0.5) return say(start);
     const p = budgetFor(data, plan.brief, r.views);
     if (!p) return say(`${start} Even five times the budget would not make it the likely result, so I would lower the target.`);
-    idea = { brief: p.brief, note: ["raised the budget to reach your target"] };
+    idea = { brief: p.brief, note: ["raised the budget to reach your target"] }; offer = null;
     say(`${start} To make it an even chance I would need about ${rupees(p.brief.budget)}. Shall I change the plan?`);
     return chips();
   }
