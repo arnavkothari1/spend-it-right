@@ -108,13 +108,18 @@ export function readGoal(text) {
   };
 }
 
+// "food creators" and "focus on comedy" say whom to back, not what is being sold.
+const SOME = `(?:${Object.values(TOPIC_WORDS).map(r => `(?:${r.source})`).join("|")})\\w*`, SEVERAL = `${SOME}(?:(?:\\s*[,&]|\\s+(?:and|or))\\s*${SOME})*`;
+const FOR_CREATORS = new RegExp(`\\b(?:${SEVERAL} (?:creators?|influencers?|youtubers?|channels?)|(?:creators?|influencers?) (?:who|that) (?:do|make|post) ${SEVERAL}|(?:focus(?:ing)? on|prefer(?:ably)?|stick(?:ing)? to) ${SEVERAL})\\b`, "gi");
+
 // The goal after answering a question. A different product given with the budget replaces the old one.
 export function answer(pending, text) {
   if (!pending) return readGoal(text);
-  const fresh = readGoal(text), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
+  const rest = text.replace(FOR_CREATORS, " "), fresh = readGoal(rest), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
   const replaced = pending.need === "budget" && fresh.product && !main(fresh).some(k => main(readGoal(pending.goal)).includes(k));
-  const b = replaced ? fresh : readGoal(pending.goal + ". " + text);
+  let b = replaced ? fresh : readGoal(pending.goal + ". " + rest);
   if (pending.need === "budget") b.budget = money(text) || b.budget || money("₹" + text.replace(/[₹,\s]/g, ""));
+  if (rest !== text) b = { ...(readReply(text, b).brief || b), budget: b.budget };
   return b;
 }
 
@@ -128,6 +133,8 @@ export function question(b, min = 10000) {
 
 
 // Read a push-back. Returns { brief, note } for a change, { ask } for a question, or { unclear }.
+// "Tell me if 5 lakh would work" and "I wonder whether we should drop 0110" ask; they don't instruct.
+const WONDER = /^(?:(?:and|so|but|also|hey|please|can you|could you),? )*(?:tell me|let me know|i(?:'m| am| was)? wonder(?:ing)?|wondering|(?:(?:i'm|i am) )?(?:not sure|unsure|curious))\b[^.;]*?\b(?:if|whether)\b/i;
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
 function single(text, brief, order) {
   const r = understood(text, brief, order);
@@ -137,13 +144,14 @@ function single(text, brief, order) {
   if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
   if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "toosmall", brief: r.brief } : { ask: "whatif", brief: r.brief, note: r.note };
+  if (r.brief && !r.ask && WONDER.test(text.trim())) return { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? |maybe )?((have|has|had) (you|we|i|they)|am i|any chance|is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, ""))
     || r.brief && !r.ask && /\?\s*$/.test(text) && !/^(please|(can|could) you)\b/i.test(text.trim()))
     return { ask: "whatif", brief: r.brief, note: r.note };
   return r;
 }
 // "Not 9.9 lakh" and "we can't afford 9.9 lakh" name a figure to leave behind, not one to use.
-const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{4,})/gi;
+const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford|don'?t have|do not have)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{4,})/gi;
 // Negated requests are read here, once, so that no rule further down can carry out what was refused.
 const NEVER = "(?:never|don'?t|do not|does not|doesn'?t|did not|didn'?t|can'?t|cannot|can not|won'?t|will not|would not|wouldn'?t|should not|shouldn'?t|must not|mustn'?t|not|no need|(?:no|stop|against)(?= \\w+ing\\b)|neither|without)";
 const FILLER = "(?:,? (?:ever|you|we|i|me|us|to|want|wanna|need|have|going|plan|please|just|actually|really|and|should))*,?";
@@ -153,7 +161,8 @@ const STEER = "spend(?:ing)?|put(?:ting)?|giv(?:e|ing)|go(?:ing)?|mak(?:e|ing)|f
 const OTHER = "play(?:ing)?|limit(?:ing)?|set(?:ting)?|rais(?:e|ing)|increas(?:e|ing)|reduc(?:e|ing)|lower(?:ing)?|trim(?:ming)?|shift(?:ing)?|mov(?:e|ing)|switch(?:ing)?|chang(?:e|ing)|tak(?:e|ing)|spread(?:ing)?|split(?:ting)?|halv(?:e|ing)|doubl(?:e|ing)|tripl(?:e|ing)|sav(?:e|ing)|cap(?:ping)?|pay(?:ing)?|allow(?:ing)?|restrict(?:ing)?|stick(?:ing)?|bring(?:ing)?|be";
 const NEGATED = new RegExp(`\\b${NEVER}${FILLER} (${REMOVE}|${CHOOSE}|${STEER}|${OTHER})\\b`);
 // "No more than" and "don't go over" set a ceiling, whatever the number counts.
-const CEILING = new RegExp(`\\b(?:(?:no|not)(?: any)? (?:more|higher) than|not (?:over|above|exceeding)|${NEVER}${FILLER} (?:(?:spend|go|pay|use|put|be)(?: any)? (?:more than|over|above|beyond|past)|exceed|cross))(?![\\w'])`, "g");
+const CEILING = new RegExp(`\\b(?:(?:no|not)(?: any)? (?:more|higher) than|not (?:over|above|exceeding)|${NEVER}${FILLER} (?:(?:spend|go|pay|use|put|be)(?: any)? (?:more than|over|above|beyond|past)|exceed|cross)|(?<!why )(?:nobody|none|no[ -]?one|no (?:single )?(?:creator|person|influencer)|${NEVER})\\b(?:(?!\\bmind\\b)[^.,;!?]){0,40}?\\b(?:(?:more|higher) than|(?:get|receive|earn|paid) (?:over|above)))(?![\\w'])`, "g");
+const ONE_CREATOR = /\b(?:nobody|no[ -]?one|anyone|anybody|(?:any|no|each|every|a|per|one)(?: single| one)? (?:creator|person|influencer))\b/;
 const ASKING = /^(why|how|who|what|which|when|where|(isn|aren|can|couldn|shouldn|wouldn|don)'?t (we|you|i|they|it))\b/;
 
 // Returns nothing when the words are not negated, or when the ordinary rules read them correctly.
@@ -204,7 +213,7 @@ const asked = (was, now) => /\?\s*$|\bkya\b.*\b(sakt|chahiye)/i.test(was) && !/\
 
 // One message can ask for several things. Cut it where a new instruction or question begins; anything else stays with
 // the words before it, so "0110 and 0567" and "Hindi and Tamil" are never pulled apart.
-const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:never\b|don'?t\b|do not\b|without\b|drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
+const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:i wonder|i'?m wondering|never\b|don'?t\b|do not\b|without\b|drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
 function clauses(text) {
   const out = [];
   for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)/i)) {
@@ -225,18 +234,23 @@ function overlooked(text, before, after, order, spoke) {
   return out;
 }
 
+// "I don't mind if you drop it" and "I wouldn't mind dropping it" are a yes, so the "don't" is taken out.
+const CONSENT = /\b(?:don'?t|do not|wouldn'?t|would not) mind (?:if (?:you|we|they|i) |(?:(?:you|us) )?(?=(?:dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b))/gi;
+const PLAIN = { dropp: "drop", remov: "remove", cutt: "cut", skipp: "skip", exclud: "exclude", replac: "replace", swapp: "swap", los: "lose" };
+const consented = text => text.search(CONSENT) < 0 ? text : text.replace(CONSENT, "").replace(/\b(dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b/gi, (_, v) => PLAIN[v.toLowerCase()]);
+
 // Returns one reading, as before, or for a message with several parts:
 // { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
 export function readReply(text, brief, order = []) {
   // "Do not, under any circumstances, drop 0110": the aside must not part the "not" from its verb.
-  text = text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1");
+  text = consented(text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1"));
   const parts = clauses(text), finish = r => {
     if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked((r.asks || []).reduce((s, a) => a.said ? s.replace(a.said, "") : s, text), brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
     return r;
   };
   if (parts.length > 1) {
     const wondering = /^(?:and |so )?what (?:if|about if|happens if)\b/i.test(text);
-    let now = brief, ask = false; const note = [], asks = [], missed = [];
+    let now = brief, ask = WONDER.test(text); const note = [], asks = [], missed = [];
     parts.forEach((c, i) => {
       const r = single(plain(wondering && i ? c.replace(/^(?:i|we) /i, "") : c, now, order), now, order);
       if (r.brief && !(r.ask && r.ask !== "whatif")) { now = r.brief; ask ||= r.ask === "whatif"; note.push(...r.note); }
@@ -294,6 +308,8 @@ function understood(text, brief, order) {
   if (/best value|value for money|strongest|best (pick|one|creator)/.test(t)) return { ask: "case" };
   if (/who gets (the )?most|biggest (payment|share)|most (budget|money)/.test(t) && order.length) return { ask: "why", id: order[0] };
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
+  // "Nobody should get more than 1 lakh" caps what one creator is paid, not the budget.
+  if (!ids.length && money(t) && /\bat most\b/.test(t) && ONE_CREATOR.test(typed)) { b.maxPay = money(t); return { brief: b, note: [`kept each creator to at most ₹${b.maxPay.toLocaleString("en-IN")}`] }; }
   // "15 creators at ₹66,000 each": prices belong to the creators, so this is a ceiling on what any one of them gets.
   const each = !ids.length && /\b(each|apiece|(per|a|for every|for each) (creator|person|influencer))\b/.test(t) && !/views|per post/.test(t) && (money(t) || +(list(t).match(/\b\d{5,}\b/) || [0])[0]);
   if (each >= 10000 && each <= brief.budget * 0.3 && !/^(is|are|was|why|how|what)\b/.test(t) && /\b(change|adjust|set|pay|limit|cap|keep|reduce|lower|cut|shift|switch|move|consider|use|hire|make|need|want|give|go|try|at most|no more|max\w*|under|below)\b/.test(t)) {
@@ -414,7 +430,7 @@ function understood(text, brief, order) {
     notes.push("changed the budget");
   } else if (amount && /\b(cut|reduce|lower|trim|save)\b/.test(t) && !/\bto\b/.test(t)) { b.budget = Math.max(0, b.budget - amount); notes.push("cut the budget"); }
   else if (amount && /\bat most\b/.test(t)) { b.budget = Math.min(amount, b.budget); notes.push(`kept the budget to at most ₹${b.budget.toLocaleString("en-IN")}`); }
-  else if (amount) { b.budget = amount; notes.push("changed the budget"); }
+  else if (amount) { notes.push(amount === b.budget ? "kept the budget as it is" : "changed the budget"); b.budget = amount; }
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
     || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
@@ -431,7 +447,10 @@ function understood(text, brief, order) {
   if (tiny) { b.minFollowers = 200000; b.maxFollowers = null; notes.push("kept to creators with at least 2 lakh followers"); }
   else if (/small(er)? creators|(niche|newer|new|upcoming) (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
   if (/any size/.test(t)) { b.maxFollowers = b.minFollowers = null; notes.push("allowed creators of any size"); }
-  if (/big(ger)? (names?|creators)|only famous|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
+  if (/big(ger)? (names?|creators)|only famous|(?<!less )famous (creators|names|influencers|ones)|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) {
+    if (/\b(too many|no|not(?! (only|just))|never|don't|avoid|without|fewer|less|drop|remove|skip|stop)\b.*\b(big|larger|famous|well.known|popular)/.test(t)) { b.maxFollowers = 1000000; b.minFollowers = null; notes.push("kept to creators with up to 10 lakh followers"); }
+    else { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
+  }
   if (/spend (it )?all|whole budget|use (all|everything)|full budget/.test(t)) { b.maxPerView = 1000; notes.push("stopped holding money back"); }
   const langs = /^(who|what|which|how|is|are|does|do|did|when|where|why)\b/.test(t) ? [] : langsIn(t);
   if (langs.length && (/\b(no|not|avoid|without|except|drop|remove|don't)\b/.test(t) || NEGATED.test(t))) {
