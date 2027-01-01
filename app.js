@@ -224,6 +224,7 @@ function act(r, text) {
     if (missed.length) say(`I did not act on this part: ${missed.map(m => `“${m}”`).join(", ")}. Say it another way and I'll try again.`);
     return;
   }
+  if (r.ask === "declined") return say(`I changed nothing for “${r.said}”. It reads as something you don't want, and I can't tell what you want instead. Say what to do, for example "make it ${rupees(plan.brief.budget * 0.8)}" or "drop the second one".`);
   if (r.ask === "approvelater") return say("Look at the changed plan first, then approve it.");
   if (r.approve) return approve();
   if (r.brief && !r.ask) {

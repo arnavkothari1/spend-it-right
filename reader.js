@@ -73,9 +73,12 @@ export function money(text) {
 const topicsIn = t => Object.keys(TOPIC_WORDS).filter(k => TOPIC_WORDS[k].test(t));
 const langsIn = t => [...new Set([...LANGS.filter(l => new RegExp(`\\b${l}\\b`).test(t)), ...REGIONS.flatMap(([rx, ls]) => rx.test(t) ? ls : [])])];
 
+// "We are not a beauty brand" and "we don't sell soap" name what the product is not.
+const NOT_OURS = /\b(?:not|isn'?t|aren'?t) (?:a|an|another|about|selling) (?:[\w-]+ ){0,3}?(?:brand|company|business|product|shop|store|app|line)\b|\b(?:not|isn'?t|aren'?t) (?:a |an )?[\w-]+(?=\s*(?:[,.;!?]|$))|\b(?:do not|don'?t|does not|doesn'?t|never|not) sell(?:ing)? [^,.;!?]*?(?=[,.;!?]|\bbut\b|\bwe\b|$)/g;
+
 export function readGoal(text) {
   const t = isHinglish(text) ? englishWords(text) : text.toLowerCase(), topics = {}, avoid = new Set(), who = [];
-  const [main, ...no] = t.split(/\b(?:avoid(?:ing)?|but not|except|no )\b/);
+  const [main, ...no] = t.replace(/[’‘]/g, "'").replace(NOT_OURS, " ").split(/\b(?:avoid(?:ing)?|but not|except|no )\b/);
   const add = (o, k = 1) => { for (const [n, w] of Object.entries(o)) topics[n] = Math.max(topics[n] || 0, w * k); };
   let product = false;
   for (const [rx, o, vague] of PRODUCTS) if (rx.test(main)) { add(o, product ? 0.8 : 1); product ||= !vague; }
@@ -115,12 +118,56 @@ function single(text, brief, order) {
   if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
   if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
-  if (r.brief && !r.ask && /^(and |so |but |hey,? )?(is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, "")))
+  if (r.brief && !r.ask && /^(and |so |but |hey,? |maybe )?((have|has|had) (you|we|i|they)|am i|any chance|is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, ""))
+    || r.brief && !r.ask && /\?\s*$/.test(text) && !/^(please|(can|could) you)\b/i.test(text.trim()))
     return { ask: "whatif", brief: r.brief, note: r.note };
   return r;
 }
 // "Not 9.9 lakh" and "we can't afford 9.9 lakh" name a figure to leave behind, not one to use.
 const OLD = /\b(?:not|instead of|rather than|from|can'?t afford|cannot afford)\s+(?:₹|rs\.?)?\s*(?:\d[\d.,]*\s*(?:crores?|lakhs?|lacs?|k|l)\b|\d[\d,]{4,})/gi;
+// Negated requests are read here, once, so that no rule further down can carry out what was refused.
+const NEVER = "(?:never|don'?t|do not|does not|doesn'?t|did not|didn'?t|can'?t|cannot|can not|won'?t|will not|would not|wouldn'?t|should not|shouldn'?t|must not|mustn'?t|not|no need|(?:no|stop|against)(?= \\w+ing\\b)|neither|without)";
+const FILLER = "(?:,? (?:ever|you|we|i|me|us|to|want|wanna|need|have|going|plan|please|just|actually|really|and|should))*,?";
+const REMOVE = "drop(?:s|ped|ping)?|remov(?:e|es|ed|ing)|cut(?:s|ting)?|exclud(?:e|ed|ing)|skip(?:ped|ping)?|los(?:e|ing)|avoid(?:ed|ing)?|leav(?:e|ing)|get(?:ting)? rid|tak(?:e|ing) (?:out|off)|mind|replac(?:e|ing)|swap(?:ping)?|block(?:ing)?";
+const CHOOSE = "add(?:ing)?|includ(?:e|ing)|keep(?:ing)?|us(?:e|ing)|pick(?:ing)?|choos(?:e|ing)|hir(?:e|ing)|back(?:ing)?";
+const STEER = "spend(?:ing)?|put(?:ting)?|giv(?:e|ing)|go(?:ing)?|mak(?:e|ing)|focus(?:ing)?";
+const OTHER = "play(?:ing)?|limit(?:ing)?|set(?:ting)?|rais(?:e|ing)|increas(?:e|ing)|reduc(?:e|ing)|lower(?:ing)?|trim(?:ming)?|shift(?:ing)?|mov(?:e|ing)|switch(?:ing)?|chang(?:e|ing)|tak(?:e|ing)|spread(?:ing)?|split(?:ting)?|halv(?:e|ing)|doubl(?:e|ing)|tripl(?:e|ing)|sav(?:e|ing)|cap(?:ping)?|pay(?:ing)?|allow(?:ing)?|restrict(?:ing)?|stick(?:ing)?|bring(?:ing)?|be";
+const NEGATED = new RegExp(`\\b${NEVER}${FILLER} (${REMOVE}|${CHOOSE}|${STEER}|${OTHER})\\b`);
+// "No more than" and "don't go over" set a ceiling, whatever the number counts.
+const CEILING = new RegExp(`\\b(?:(?:no|not)(?: any)? (?:more|higher) than|not (?:over|above|exceeding)|${NEVER}${FILLER} (?:(?:spend|go|pay|use|put|be)(?: any)? (?:more than|over|above|beyond|past)|exceed|cross))(?![\\w'])`, "g");
+const ASKING = /^(why|how|who|what|which|when|where|(isn|aren|can|couldn|shouldn|wouldn|don)'?t (we|you|i|they|it))\b/;
+
+// Returns nothing when the words are not negated, or when the ordinary rules read them correctly.
+function refused(t, brief, order, ids, said) {
+  const no = { ask: "declined", said };
+  if (/\b(drop|remove|cut|exclude|skip|lose|get rid of)\b.*\b(every(one|body|thing)|all|anyone)\b.*\b(except|but|apart from|other than|besides)\b/.test(t)) return no;
+  const verb = !ASKING.test(t) && t.match(NEGATED)?.[1];
+  if (!verb) return;
+  const is = list => new RegExp(`^(?:${list})$`).test(verb), b = structuredClone(brief);
+  // "Don't add 0001 or drop 0110" refuses two different things.
+  if (new RegExp(`\\b(?:or|nor) (?:${is(REMOVE) ? CHOOSE : REMOVE})\\b`).test(t)) return no;
+  const topics = topicsIn(t.replace(/\bmoney\b/g, "")), figure = money(said) || /\b(budget|pay|payment|fee|posts?|more)\b|%/i.test(said);
+  if (is(REMOVE)) {
+    // "Don't drop 0110" keeps a creator who is in the plan.
+    const kept = figure ? [] : ids.filter(i => order.includes(i) || b.without.includes(i));
+    if (kept.length) {
+      b.without = b.without.filter(i => !kept.includes(i)); b.must = [...new Set([...b.must, ...kept])];
+      return { brief: b, note: [`kept Creator ${kept.join(", ")}`] };
+    }
+    const back = /\b(avoid|mind)/.test(verb) ? topics.filter(x => b.avoid.includes(x)) : [];
+    if (!back.length) return no;
+    b.avoid = b.avoid.filter(x => !back.includes(x)); back.forEach(x => { b.topics[x] = 0.5; });
+    return { brief: b, note: [`allowed ${back.join(" and ")} again`] };
+  }
+  if (figure || is(OTHER) || /\b(only|just|less|fewer|out|off)\b/.test(t.split(verb)[1])) return no;
+  if (ids.length) {
+    if (!is(CHOOSE)) return no;
+    b.without = [...new Set([...b.without, ...ids])]; b.must = b.must.filter(i => !ids.includes(i));
+    return { brief: b, note: [`left out Creator ${ids.join(", ")}`] };
+  }
+  // "Don't use comedy" and "never include Tamil" are read below as leaving them out.
+  if (!topics.length && !langsIn(t).length && !/\b(small|micro|tiny|unknown)/.test(t)) return no;
+}
 const idsIn = (t, order) => {
   const ids = [...t.matchAll(/(?:creator|#)\s*#?(\d{1,4})\b/g)].map(m => m[1].padStart(4, "0"));
   for (const m of t.matchAll(/(?<![₹\d,.])\b(\d{4})\b(?![,.]?\d)/g)) if ((order.includes(m[1]) || m[1][0] === "0") && !ids.includes(m[1])) ids.push(m[1]);
@@ -130,17 +177,18 @@ const idsIn = (t, order) => {
   }
   return ids.sort((a, b) => t.indexOf(a) - t.indexOf(b));
 };
-const plain = (text, brief, order) => isHinglish(text) ? english(text, brief.budget, t => {
+const plain = (text, brief, order) => isHinglish(text) ? asked(text, english(text, brief.budget, t => {
   const views = amounts(list(t)), amount = views && /views/.test(views[0]) ? size(views[1], views[2]) : money(t);
   return { ids: idsIn(t, order), topics: topicsIn(t.replace(/\bmoney\b/g, "")), langs: langsIn(t), amount, rupees: amount };
-}) : text;
+})) : text;
+const asked = (was, now) => /\?\s*$|\bkya\b.*\b(sakt|chahiye)/i.test(was) && !/\?\s*$/.test(now) ? `${now}?` : now;
 
 // One message can ask for several things. Cut it where a new instruction or question begins; anything else stays with
 // the words before it, so "0110 and 0567" and "Hindi and Tamil" are never pulled apart.
-const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
+const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:never\b|don'?t\b|do not\b|without\b|drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
 function clauses(text) {
   const out = [];
-  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|but|then|while|plus|aur|lekin)\s+/i)) {
+  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)/i)) {
     const c = raw.trim();
     if (!c) continue;
     if (out.length && !STARTS.test(c) && !isHinglish(c)) out[out.length - 1] += `, ${c}`; else out.push(c);
@@ -161,9 +209,10 @@ function overlooked(text, before, after, order, spoke) {
 // Returns one reading, as before, or for a message with several parts:
 // { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
 export function readReply(text, brief, order = []) {
-  text = text.replace(/[’‘]/g, "'");
+  // "Do not, under any circumstances, drop 0110": the aside must not part the "not" from its verb.
+  text = text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1");
   const parts = clauses(text), finish = r => {
-    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked(text, brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
+    if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked((r.asks || []).reduce((s, a) => a.said ? s.replace(a.said, "") : s, text), brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
     return r;
   };
   if (parts.length > 1) {
@@ -177,6 +226,7 @@ export function readReply(text, brief, order = []) {
       else if (r.unclear) missed.push(c);
     });
     const did = note.length > 0, kinds = asks.filter(a => a.ask !== "approvelater");
+    if (!did && kinds.some(a => a.ask === "declined")) return { asks: kinds, missed };
     if (did && (note.length > 1 || kinds.length || missed.length || asks.length)) {
       const times = now.budget / brief.budget;
       if (now.budget < 10000) return { ask: "howmuch" };
@@ -197,7 +247,7 @@ function understood(text, brief, order) {
   const all = money(text);
   text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
   if (!/creator|#\s*\d|\b\d{4}\b/i.test(text.replace(/\d+ creators/gi, "")) && (all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
-  const t = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), b = structuredClone(brief), notes = [];
+  const typed = text.toLowerCase().trim().replace(/\b(more|less|the|my|our|save|put|spend|same) money\b/g, "$1 budget"), t = typed.replace(CEILING, "at most"), b = structuredClone(brief), notes = [];
   const ids = idsIn(t, order);
   const spot = t.replace(/who('s| is)( the)? (cheapest|biggest|smallest)$/, "the $3 one").match(/\b(first|top|biggest|most expensive|costliest|second|third|fourth|fifth|last|cheapest|smallest)\b(?: \w+)? (one|creator|pick|name|person|guy)\b/);
   if (!ids.length && spot && order.length) {
@@ -213,7 +263,9 @@ function understood(text, brief, order) {
   const extra = /\b(for|with|had|add(ed)?|gave|give you|spend|spent)\b.*\b(more|extra)\b/.test(t) && money(t);
   if (extra && /^(what|how much|if)/.test(t)) { b.budget += extra; return { ask: "whatif", brief: b, note: ["changed the budget"] }; }
   if (/trend|cooling|growing|popular(?!ity| (among|with|creators?|names?|channels?|ones?|influencers?))|\bhot\b/.test(t)) return { ask: "trend", topic: topicsIn(t)[0] };
-  if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : { unclear: true }; }
+  if (what) { const r = understood(what[1], brief, order); return r.brief ? { ask: "whatif", brief: r.brief, note: r.note } : r.ask === "declined" ? r : { unclear: true }; }
+  const no = refused(t, brief, order, ids, text.trim());
+  if (no) return no;
   if (/^(ok(ay)?,? |yes,? |great,? |fine,? )?(i )?(approve|approved|(this |it |that )?(looks|sounds|is) (good|great|fine|perfect),?( go ahead| approve)?$|(looks|sounds) (good|great)|go ahead|go\b|ship it|let's do it)/.test(t)) return { approve: true };
   if (/why not (this|that|them|him|her|someone|the|creator|#|\d{4})\b|^why not\W*$|what about|why (isn't|is not|didn't|did not)/.test(t)) return ids.length ? { ask: "whynot", id: ids[0] } : { ask: "famous" };
   if (/^why\b.*\bnamed\b/.test(t)) return { ask: "names" };
@@ -341,6 +393,7 @@ function understood(text, brief, order) {
     b.budget = Math.round(pct ? b.budget * (1 + sign * pct[1] / 100) : b.budget + sign * amount);
     notes.push("changed the budget");
   } else if (amount && /\b(cut|reduce|lower|trim|save)\b/.test(t) && !/\bto\b/.test(t)) { b.budget = Math.max(0, b.budget - amount); notes.push("cut the budget"); }
+  else if (amount && /\bat most\b/.test(t)) { b.budget = Math.min(amount, b.budget); notes.push(`kept the budget to at most ₹${b.budget.toLocaleString("en-IN")}`); }
   else if (amount) { b.budget = amount; notes.push("changed the budget"); }
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
@@ -354,14 +407,14 @@ function understood(text, brief, order) {
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
   if (/safer|less risk|(lower|reduce|cut|minimi[sz]e|avoid) (the )?risk|more (certain|reliable)|play it safe|too risky/.test(t)) { b.care = "safe"; notes.push("favoured steadier creators"); }
   if (/bolder|take more risk|bigger bets/.test(t)) { b.care = "balanced"; b.maxShare = 0.45; notes.push("allowed bigger bets"); }
-  const tiny = /(too many|no|not|don't want|avoid|without|fewer|less|drop|remove)\b.*\b(small|micro|tiny|unknown)/.test(t);
+  const tiny = /(too many|no|not|never|don't|avoid|without|fewer|less|drop|remove)\b.*\b(small|micro|tiny|unknown)/.test(t);
   if (tiny) { b.minFollowers = 200000; b.maxFollowers = null; notes.push("kept to creators with at least 2 lakh followers"); }
   else if (/small(er)? creators|(niche|newer|new|upcoming) (creators|influencers)|micro|rising|unknown|less famous/.test(t)) { b.maxFollowers = 200000; b.minFollowers = null; notes.push("kept to creators with up to 2 lakh followers"); }
   if (/any size/.test(t)) { b.maxFollowers = b.minFollowers = null; notes.push("allowed creators of any size"); }
   if (/big(ger)? (names?|creators)|only famous|well.known|larger creators|(more|most|only|really) popular (creators|names|influencers|ones)/.test(t)) { b.minFollowers = 1000000; b.maxFollowers = null; notes.push("kept to creators with at least 10 lakh followers"); }
   if (/spend (it )?all|whole budget|use (all|everything)|full budget/.test(t)) { b.maxPerView = 1000; notes.push("stopped holding money back"); }
   const langs = /^(who|what|which|how|is|are|does|do|did|when|where|why)\b/.test(t) ? [] : langsIn(t);
-  if (langs.length && /\b(no|not|avoid|without|except|drop|remove|don't)\b/.test(t)) {
+  if (langs.length && (/\b(no|not|avoid|without|except|drop|remove|don't)\b/.test(t) || NEGATED.test(t))) {
     const out = [...langs, ...(langs.includes("hindi") ? ["indian-latin"] : [])];
     b.languages = (b.languages.length ? b.languages : [...LANGS.filter(l => l !== "english"), "indian-latin"]).filter(l => !out.includes(l));
     notes.push(`left out ${langs.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators`);
@@ -376,7 +429,7 @@ function understood(text, brief, order) {
   const topics = topicsIn(t.replace(/\bmoney\b(?! (creators|topics|channels))/g, ""));
   if (/^(who|what|which|how|is|are|does|do|did|when|where|why|will)\b/.test(t) && !notes.length) return { unclear: true };
   if (topics.length) {
-    if (/\b(no|not|nobody|none|avoid|without|less|drop|remove|don't|stop|rid)\b/.test(t)) {
+    if (/\b(no|not|nobody|none|avoid|without|less|drop|remove|don't|stop|rid)\b/.test(t) || NEGATED.test(t)) {
       topics.forEach(x => { delete b.topics[x]; if (!b.avoid.includes(x)) b.avoid.push(x); });
       notes.push(`avoided ${topics.join(" and ")}`);
     } else {

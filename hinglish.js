@@ -1,5 +1,5 @@
 // Hinglish (Hindi in English letters) put into the plain English that the rules already read.
-const MARK = /\b(karo|kar ?do|kar ?dijiye|kar ?ke|karke|karna|karein|kijiye|hata|hatao|hatado|nikal|nikalo|kyun?|kyo|kyon|kitn[aei]|chahiye|chahte|nahin?|hain?|kya|kaun|kaunse|kaise|badha|badhao|ghata|ghatao|dikhao|batao|bata|paisa|paise|rakho|rakhna|sirf|zyada|jyada|dalo|daal|daalo|theek|thik|mehe?nga|mehe?nge|sasta|saste|chh?ote|bade|bada|wapas|kharcha|bharosa|asli|nakli|wale?|wali|lekar|liye|humein|hume|hamare|hamara|humara|accha|acha|bahut|thoda|jagah|badle|aur bhi)\b/g;
+const MARK = /\b(karo|kar ?do|kar ?dijiye|kar ?ke|karke|karna|karein|kijiye|hata|hatao|hatado|nikal|nikalo|kyun?|kyo|kyon|kitn[aei]|chahiye|chahte|nahin?|hain?|kya|kaun|kaunse|kaise|khelo|badha|badhao|ghata|ghatao|dikhao|batao|bata|paisa|paise|rakho|rakhna|sirf|zyada|jyada|dalo|daal|daalo|theek|thik|mehe?nga|mehe?nge|sasta|saste|chh?ote|bade|bada|wapas|kharcha|bharosa|asli|nakli|wale?|wali|lekar|liye|humein|hume|hamare|hamara|humara|accha|acha|bahut|thoda|jagah|badle|aur bhi)\b/g;
 export const isHinglish = t => new Set(t.toLowerCase().match(MARK) || []).size > 0;
 
 const WORDS = [[/\bladki(yon|yaan|yan|ya)?\b|\bmahila(on|yen)?\b|\bauraton\b/g, "women"], [/\bladk(e|on)\b/g, "boys"], [/\bbacch?(on|e|a)\b/g, "kids"], [/\bkapd(e|on|a)\b/g, "clothes"],
@@ -9,6 +9,8 @@ export const englishWords = text => WORDS.reduce((t, [rx, w]) => t.replace(rx, w
 
 const NO = /\b(mat|nahin?|hata\w*|nikal\w*|band|bina|drop|remove)\b/, WHY = /\b(kyun?|kyon?)\b/;
 const has = (t, rx) => rx.test(t);
+// "Mat hatao" is the opposite of "hatao".
+const KEEP = /\b(mat|nahin?) (hata\w*|nikal\w*)|\b(hata\w*|nikal\w*) (mat|nahin?)\b/;
 
 // `find` gives the creators, topics, languages and money named in a clause.
 export function english(text, budget, find) {
@@ -20,12 +22,18 @@ export function english(text, budget, find) {
     if (/\b(ki jagah|ke badle|instead)\b/.test(t) && ids.length === 2) return `replace creator ${ids[0]} with creator ${ids[1]}`;
     if (has(t, WHY)) return no && !/\b(hata|nikal)/.test(t) ? `why not ${who}` : `why ${who}${/mehe?ng|paisa|paise|zyada/.test(t) ? " so expensive" : ""}`;
     if (/\b(flop|fail)\b/.test(t)) return `what if ${who} flops`;
+    if (has(t, KEEP)) return `don't drop ${who}`;
     if (no) return `drop ${who}`;
     if (/kitn[aei]|kya\b/.test(t)) return `tell me about ${who}`;
     if (/\b(zyada|jyada|aur|badha\w*)\b.*\b(paisa|paise|post|video|budget)|\b(paisa|paise|budget)\b.*\b(zyada|jyada|badha\w*)/.test(t)) return `spend more on ${who}`;
     if (/\b(rakh\w*|da+l\w*|jod\w*|add|lo|le lo|chahiye|include|shamil)\b/.test(t)) return `keep ${who}`;
     return `why ${who}`;
   }
+  if (has(t, KEEP) && (langs.length || topics.length)) return `don't remove ${[...langs, ...topics].join(" and ")}`;
+  if (amount && /\bse (zyada|jyada|upar)\b.*\b(mat|nahin?)\b/.test(t)) return `no more than ${rupees}`;
+  if (amount && /\bmat\b/.test(t)) return `don't change the budget to ${rupees}`;
+  if (/\b(ghata\w*|badha\w*|kam) (mat|nahin?)\b|\bmat (ghata|badha)/.test(t)) return "don't change the budget";
+  if (/\bsafe\b.*\bmat\b/.test(t)) return "don't play it safer";
   if (amount) {
     const views = /\bviews?\b/.test(t);
     if (views) return `can we get ${rupees} views`;
