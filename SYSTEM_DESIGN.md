@@ -2,11 +2,12 @@
 
 ## From sentence to plan
 1. **Goal reader** (`app/reader.js`) turns the manager's words into a brief: budget, topics,
-   language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing.
+   language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing, too small or given in dollars.
    A message is cut where a new request begins, so each part is carried out. Whatever was not acted on is
    named. Common Hinglish is first put into plain English (`app/hinglish.js`).
    When the rules can't place a sentence, a **second reader** (`app/understand.js`) turns it into numbers
-   with a small open language model and picks the likeliest meanings with two classifiers we trained.
+   with a small open sentence model, which writes no text, and picks the likeliest meanings (or, for an
+   unfamiliar product, topics) with two classifiers we trained.
    It runs in the browser. It answers a question it is sure of, saying how it took it, and otherwise
    offers three meanings as buttons. It never changes the plan or sets a figure by itself.
 2. **Influencer Intel** (`pipeline/features.py`, `model.py`) forecasts a creator's next post on a
@@ -36,7 +37,8 @@ change is answered at once, and the prototype needs no server or key.
 | Good forecast, auditor doubts | Value is cut, one post at most, 10% of the budget at most |
 | Good forecast, cooling topic | One post, not two |
 
-Neither is a ban, and the plan page names each case. The page also plans again without each agent in turn and
+Neither is a ban, and the plan page names each case. A creator the manager insists on can pass the 10%
+cap or a price limit, never the budget, and the page says which limit was passed. The page also plans again without each agent in turn and
 says what that agent changed, judged by our own forecast.
 
 ## Assumptions, not findings
