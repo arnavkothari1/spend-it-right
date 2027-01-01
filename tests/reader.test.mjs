@@ -277,3 +277,26 @@ test("wondering aloud changes nothing by itself", () => {
   for (const t of ["Tell me if 5 lakh would work", "I wonder whether we should drop 0110", "Tell me if we can drop 0110 and cut to 5 lakh"])
     assert.equal(say(t).ask, "whatif", t);
 });
+
+test("refusing one size does not refuse the size asked for after the comma", () => {
+  for (const [t, min, max] of [["I don't want unknown creators, I want famous creators", 1e6, null], ["I don't want famous creators, I want unknown creators", null, 2e5]]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.minFollowers, b.maxFollowers], [min, max], t);
+  }
+});
+
+test("creator words answer the product question", () => {
+  for (const t of ["food creators", "food and comedy creators", "they focus on food"]) {
+    const b = answer({ need: "goal", goal: "zorbs, 5 lakh" }, t);
+    assert.deepEqual([b.topics.food, question(b)], [1, null], t);
+  }
+});
+
+test("the quoted goal keeps the words as typed", () => {
+  const t = "5 lakh, and focus on food creators";
+  assert.equal(answer({ need: "budget", goal: "We are launching a sunscreen" }, t).goal, `We are launching a sunscreen. ${t}`);
+});
+
+test("'not more' sets the budget and adds nothing", () => {
+  for (const t of ["We have 5 lakh, not more", "We have 5 lakh, no more"]) assert.equal(say(t).brief.budget, 5e5, t);
+});
