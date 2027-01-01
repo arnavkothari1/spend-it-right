@@ -140,3 +140,65 @@ test("asking for a check never changes the plan", () => {
     assert.ok(!say(t).brief || say(t).ask, t);
   assert.deepEqual(say("make sure creator 0567 is in").brief.must, ["0567"]);
 });
+
+test("a negated creator request is never carried out", () => {
+  for (const t of ["never drop creator 0110", "no dropping 0110", "stop dropping 0110", "neither drop 0110 nor 0567", "do not, under any circumstances, drop 0110", "never, ever drop 0110", "don't drop creator 0110", "please do not remove 0110", "0110 ko mat hatao"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.must[0], b.without], ["0110", []], t);
+  }
+  for (const t of ["don't add creator 0001", "never include 0001"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.must, b.without], [[], ["0001"]], t);
+  }
+  for (const t of ["drop everyone except creator 0110", "drop everyone but creator 0110", "don't add creator 0001 or drop creator 0110", "don't give creator 0110 more money"])
+    assert.ok(say(t).asks?.every(a => a.ask === "declined") || say(t).ask === "declined", t);
+});
+
+test("a negated ceiling limits the budget and never raises it", () => {
+  for (const [t, budget] of [["no more than 8 lakh", 8e5], ["never spend more than 5 lakh", 5e5], ["we can't spend more than 5 lakh", 5e5],
+    ["don't go over 8 lakh", 8e5], ["10 lakh se zyada mat kharch karo", 1e6], ["no more than 20 lakh", 1e6]])
+    assert.equal(say(t).brief.budget, budget, t);
+  assert.equal(say("don't use more than 5 creators").brief.maxCreators, 5);
+  assert.equal(say("no more than 5 creators").brief.maxCreators, 5);
+});
+
+test("what is refused or unclear changes nothing and says so", () => {
+  for (const t of ["don't cut the budget to 5 lakh", "we can't spend 20 lakh", "don't play it safer", "don't avoid comedy", "I don't mind comedy",
+    "don't remove Tamil creators", "don't limit it to 5 creators", "don't use big creators", "don't take more risk", "budget 5 lakh mat karo",
+    "Tamil creators ko mat hatao", "safe mat khelo", "what if we don't play it safer"]) {
+    const r = say(t);
+    assert.equal(r.brief, undefined, t);
+    assert.ok([r, ...(r.asks || [])].some(a => a.ask === "declined"), t);
+  }
+});
+
+test("words that mean leaving something out still work", () => {
+  for (const t of ["no comedy", "don't use comedy", "never include comedy", "I don't want comedy"])
+    assert.ok(say(t).brief.avoid.includes("comedy"), t);
+  assert.ok(!say("don't include Tamil creators").brief.languages.includes("tamil"));
+  assert.ok(say("I don't mind comedy").asks === undefined);
+  const again = readReply("I don't mind comedy", say("no comedy").brief, order).brief;
+  assert.ok(!again.avoid.includes("comedy"));
+});
+
+test("one refusal does not lose the rest of the message", () => {
+  for (const t of ["cut the budget to 8 lakh without dropping 0110", "Cut the budget to 8 lakh, never drop 0110"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.budget, b.must, b.without], [8e5, ["0110"], []], t);
+  }
+  const r = say("drop 0567 and don't play it safer");
+  assert.deepEqual([r.brief.without, r.brief.care, r.asks[0].ask, r.missed], [["0567"], "balanced", "declined", undefined]);
+});
+
+test("a question with or without a negative is only answered", () => {
+  for (const t of ["Have you considered dropping creator 0110?", "Drop creator 0110?", "can't we cut to 8 lakh?", "0110 ko hata sakte hain?"])
+    assert.equal(say(t).ask, "whatif", t);
+});
+
+test("a goal that says what the product is not leaves that out", () => {
+  for (const t of ["We are not a beauty brand, we sell protein, 10 lakh", "We don't sell skincare, we sell protein, 10 lakh"]) {
+    const b = readGoal(t);
+    assert.ok(b.topics.fitness === 1 && !b.topics.beauty, t);
+  }
+  assert.equal(readGoal("a face wash that is not sticky, 5 lakh").topics.beauty, 1);
+});
