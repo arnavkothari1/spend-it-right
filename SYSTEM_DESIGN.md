@@ -16,7 +16,13 @@
 4. **Campaign Auditor** (`pipeline/audit.py`) looks for patterns to check before paying.
 5. **Settling and spending** (`app/engine.js`) combines them, splits the budget and writes the
    reasons from the figures.
-6. **The page** (`app/app.js`) shows the plan and takes push-back, undo and approval.
+6. **The page** (`app/app.js`) shows the plan and takes push-back, undo and approval. The headline reads
+   "Count on at least X views (a 9 in 10 chance). The middle estimate is Y.", where X is the 10th percentile
+   of the simulated total, rounded down, and Y its median. The detail sits under "How sure, and why".
+   Doubts such as "should I wait?" or "why this creator?" are answered from the plan's own figures, and
+   may offer a smaller first round.
+7. **Saved state** (`app/saved.js`) keeps the goal, changes and approval in the browser's local storage.
+   Stored values are checked before use, and an approval lapses if the creators or prices no longer match.
 
 Steps 2 to 4 run ahead of time and write `app/creators.json`. The rest runs in the browser, so a
 change is answered at once, and the prototype needs no server or key.

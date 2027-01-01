@@ -61,7 +61,7 @@ h1{{font:400 25pt/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0 0 4pt}
 p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}a{{color:#0b5d6b}}
 table{{border-collapse:collapse;width:100%;margin:7pt 0;font-size:9.4pt;break-inside:avoid}}th,td{{text-align:left;padding:3.5pt 6pt 3.5pt 0;border-bottom:1px solid #cfd9dd;vertical-align:top}}th{{font-weight:600}}
 figure{{margin:8pt 0;break-inside:avoid}}figcaption{{font-size:9.2pt;color:#51646c;margin-top:3pt}}svg{{width:100%;display:block}}svg text{{font:12px Inter,sans-serif;fill:#13242b}}svg text{{paint-order:stroke;stroke:#fff;stroke-width:4px}}svg .s{{fill:#51646c}}svg .b{{font-weight:600}}
-img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
+img{{width:48%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
 <h1>Spend It Right</h1><p class="lead">A planner that turns a brand's goal and budget into a creator plan a manager can question, change and approve.</p>
 <p><a href="https://arnavkothari1.github.io/spend-it-right/">Try the planner</a>: arnavkothari1.github.io/spend-it-right<br><a href="https://github.com/arnavkothari1/spend-it-right">Code and steps to reproduce</a>: github.com/arnavkothari1/spend-it-right</p>
 
@@ -72,11 +72,11 @@ img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>Two results went against us.</b> The forecasting gain was not confirmed on a second, smaller dataset. And a simpler plan, built on own averages with an allowance for big hits, spends about as well as ours.</li></ul>
 
 <h2>What the manager sees</h2>
-<p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
+<p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page, led by a number of views to count on (a 9 in 10 chance) and the middle estimate. Then come the picks and "How sure, and why".</p>
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Prices are simulated.</figcaption></figure>
 <p style="break-after:avoid">The manager then pushes back in plain words. These are the planner's own replies to that plan, in order:</p>
 <table><tr><th style="width:30%">The manager says<th>The planner answers</tr>TALK</table>
-<p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so.</p>
+<p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so. Asked why a creator was picked, it answers from that creator's own figures, including why their range is wide. The goal, changes and approval are saved in the manager's browser, so a reload keeps them until they start over. Approving sends and pays nothing; it lists the next steps.</p>
 <p><b>How it understands, and why there is no chat model.</b> The brief asks for a language model for understanding, reasoning and conversation. We use one for understanding only, and a small one. Rules, in English and simple Hinglish, read each message first. When they cannot place it, a sentence model in the browser (bge-small, about 50 MB) turns it into numbers, and a classifier we trained picks the likeliest meanings. The planner answers a question it is sure of and otherwise offers choices. For a product it cannot place, it suggests topics. This model writes no text, sets no figure and never changes the plan by itself.</p>
 <p>Code we wrote does the reasoning and holds the conversation. It weighs the three agents, splits the budget, asks for what is missing and fills written sentences with the plan's figures. A large chat model would likely have followed more ways of saying things and replied more naturally. It would also have needed a server and key, receiving the manager's words, or a far larger download. Its replies would likely be slower, and it could state a figure that came from nowhere, so every number would need checking. Since money is approved on these figures, we accepted the narrower understanding, and count its mistakes under Limits. We did use one outside the app: {lm["language_model_name"].split("/")[1]} guessed views as a comparison for our model, and wrote the replies we tested the planner on.</p>
 
@@ -113,6 +113,7 @@ img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 
 <h2>Limits</h2><ul>
 <li><b>The final test is from the same source and the same year.</b> The new creators are mostly not Indian, because we already had every channel with Indian titles. September covers those. The language-model comparison used development data.</li>
+<li><b>The 9 in 10 is not tested on its own.</b> It is the planner's estimate from the model's ranges, treating creators as independent. The spending test checked how often totals landed inside an 80% range, not the lower figure alone.</li>
 <li><b>Prices are simulated</b>, and the choice of creators depends on them. Real quotes come first.</li>
 <li><b>It predicts views, not sales</b>, from ordinary posts rather than paid ones.</li>
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
@@ -147,7 +148,7 @@ def main():
                          clip={"x": m["x"], "y": m["y"], "width": m["width"], "height": second["y"] - m["y"]})
             g.add_style_tag(content="form,#talk{visibility:visible!important}")
             talk = ""
-            for said in ("Why not this creator?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
+            for said in ("Why not this creator?", "no", "Should I wait?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
                 g.fill("#reply", said)
                 g.keyboard.press("Enter")
                 g.wait_for_timeout(300)
