@@ -20,6 +20,9 @@ loaded.catch(noData);
 const names = ts => ts.map(t => NAMES[t]).join(", ").replace(/, ([^,]*)$/, " and $1");
 const langName = { "indian-latin": "Hindi or English, Indian titles", latin: "Titles in Latin script" };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// Redrawing removes the control that had focus; callers check this first, then move focus themselves.
+const focusIn = s => $(s).contains(document.activeElement);
+const focusHeadline = () => $("#memo h1").focus({ preventScroll: true });
 
 function assumptions(b) {
   const main = Object.entries(b.topics).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]);
@@ -122,10 +125,10 @@ function draw(note) {
   if (note) kids.push(el("p", { className: "changed", textContent: note }));
   kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}”` }));
   if (!p.chosen.length) {
-    kids.push(el("h1", { textContent: "I can't recommend spending on this yet." }),
+    kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: "No creator in my data fits these limits. Loosen one: try any language, a different topic, or a larger budget." }));
   } else {
-    kids.push(el("h1", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
+    kids.push(el("h1", { tabIndex: -1, textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
       gap(p),
       el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
@@ -135,7 +138,9 @@ function draw(note) {
       s.setAttribute("aria-label", `Creator ${a.c.id}, ${rupees(a.cost)}`); s.style.flex = `${a.cost} 1 0`; strip.append(s);
     });
     if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
-    kids.push(strip, el("p", { className: "small", textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }));
+    // Narrow segments carry no label, so the caption opens the same split as text.
+    kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
+      el("ul", {}, ...p.chosen.map(a => el("li", { textContent: `Creator ${a.c.id}: ${rupees(a.cost)}` })), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
     const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
     kids.push(el("h2", { textContent: "Whom to pay, and why" }),
       el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
@@ -151,9 +156,11 @@ function draw(note) {
       el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
       el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
       el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p)));
-    if (approved) kids.push(el("div", { className: "done", role: "status" }, el("strong", { textContent: "Approved." }),
+    const startOver = el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() });
+    if (approved) kids.push(el("div", { className: "done" }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next: get real quotes, then check the flagged creators." }),
-      el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() })));
+      el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
+        el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver)));
     else {
       // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
       const brief = { ...p.brief, budget: Math.round(p.brief.budget * 0.3 / 5000) * 5000 }, first = brief.budget >= 100000 && !p.brief.must.length ? makePlan(data, brief) : null;
@@ -161,7 +168,7 @@ function draw(note) {
         el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(brief, ["cut the plan to a first round"]) })));
       kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
-      el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() })));
+      startOver));
     }
   }
   if (!p.chosen.length && history.length) kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Undo last change", onclick: undo })));
@@ -176,12 +183,18 @@ function chips() {
   const list = idea ? [["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", () => { idea = null; say("Kept as it was."); chips(); }]] : offer ? [["Yes, add them", () => accept()], ["No, keep the plan", () => { offer = null; say("Kept as it was."); chips(); }]] : [
     f && [`Why not Creator ${f.c.id}?`], plan.brief.budget > 600000 && ["Cut the budget to ₹6,00,000"], ["Play it safer"],
     big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Can we get 1 crore views?"], ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
-  $("#chips").replaceChildren(...list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
+  showChips(list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
+}
+function showChips(buttons) {
+  const had = focusIn("#chips");
+  $("#chips").replaceChildren(...buttons);
+  if (had) buttons[0]?.focus();
 }
 
 function say(text, me) {
   const p = el("p", { textContent: text, className: me ? "me" : "" });
   $("#talk").append(p);
+  $("#talk").tabIndex = 0; // keyboard scrolling; set once it has content, so there is no empty tab stop
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
   p.scrollIntoView({ block: "nearest" });
 }
@@ -207,17 +220,40 @@ const tooSmall = brief => {
 function change(asked, said) {
   const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
   if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
+  const fromMemo = focusIn("#memo");
   history.push(plan); approved = false; offer = null;
   plan = makePlan(data, brief);
-  const note = compare(old, plan, notes);
-  draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
+  draw(compare(old, plan, notes));
+  if (fromMemo) focusHeadline();
+  say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.`);
   if (failed.length) say(failed.join(" "));
   cautions(plan).forEach(t => say(t));
-  $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  // On short screens the reply bar is not pinned, so scrolling away would lose the focused reply control.
+  if (getComputedStyle($("#reply-form")).position === "sticky" || !focusIn("#reply-form"))
+    $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)} for about ${count(plan.total.mid)} views.` : "No creator fits now.";
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
-function undo() { plan = history.pop(); approved = false; offer = null; draw("Back to the previous version."); say("Back to the previous version."); }
-function approve() { if (!plan.chosen.length) return say("There is nothing to approve yet."); approved = true; draw(); say("Approved. Nothing has been sent or paid."); $(".done").scrollIntoView({ block: "center" }); }
+// Undo takes back the approval first, then earlier changes.
+function undo() {
+  const fromMemo = focusIn("#memo");
+  offer = null;
+  if (approved) {
+    approved = false; draw(); say("Approval withdrawn.");
+    if (fromMemo) $("#memo .act button").focus();
+    return;
+  }
+  plan = history.pop(); draw("Back to the previous version.");
+  if (fromMemo) focusHeadline();
+  say(`Back to the previous version. ${now()}`);
+}
+function approve() {
+  if (!plan.chosen.length) return say("There is nothing to approve yet.");
+  const fromMemo = focusIn("#memo");
+  approved = true; draw(); say("Approved. Nothing has been sent or paid.");
+  $(".done").scrollIntoView({ block: "center" });
+  if (fromMemo) $(".done button").focus({ preventScroll: true });
+}
 
 function reply(text, quiet) {
   if (!text.trim()) return;
@@ -369,7 +405,7 @@ function act(r, text) {
     const a = plan.chosen.filter(x => x.doubtful).sort((x, y) => y.cost - x.cost)[0] || [...plan.chosen].sort((x, y) => (y.mid - y.lo) * y.cost - (x.mid - x.lo) * x.cost)[0];
     return say(`Creator ${a.c.id}, with ${rupees(a.cost)} at stake. A bad result would be ${count(10 ** a.lo)} views a post, against the ${count(a.views)} I expect.${doubts(a).length ? " What worries me: " + doubts(a).join("; ") + "." : ""} Say "drop creator ${a.c.id}" and I'll move the money.`);
   }
-  if (r.ask === "undo") return history.length ? undo() : say("This is the first version, so there is nothing to undo.");
+  if (r.ask === "undo") return history.length || approved ? undo() : say("This is the first version, so there is nothing to undo.");
   if (r.ask === "thanks") return say("Good. Approve the plan when you're ready, or keep pushing back.");
   if (r.ask === "unknown") return say("My data has no gender or age for creators or their viewers, so I won't guess. I can choose by topic, language or size.");
   if (r.ask === "expensive") return reply(`What if I had ${rupees(Math.round(plan.brief.budget * 0.7 / 5000) * 5000)}?`);
@@ -404,8 +440,8 @@ async function guess(text) {
   if (kind === "?" && first.p >= 0.35) { say(`I took that as "${act}"`); return reply(act, true); }
   const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
   say("I'm not sure what you meant. Is it one of these?");
-  $("#chips").replaceChildren(...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
-    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } }));
+  showChips([...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
+    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } })]);
 }
 
 async function begin(text) {
@@ -425,8 +461,8 @@ async function begin(text) {
     return;
   }
   plan = makePlan(data, b);
-  $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false;
-  draw(); scrollTo(0, 0);
+  $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
+  draw(); scrollTo(0, 0); focusHeadline();
 }
 $("#goal-form").addEventListener("submit", e => { e.preventDefault();
   if ($("#goal").value.trim()) return begin($("#goal").value);
@@ -438,4 +474,13 @@ document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click"
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
 if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500), () => {});
+// Keyboard focus must not end up behind the pinned reply bar.
+addEventListener("focusin", e => {
+  const bar = $("#reply-form");
+  if (bar.hidden || bar.contains(e.target) || !e.target.matches(":focus-visible")) return;
+  requestAnimationFrame(() => {
+    const over = e.target.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+    if (over > 0) scrollBy({ top: Math.min(over + 8, e.target.getBoundingClientRect().top), behavior: "instant" });
+  });
+});
 addEventListener("beforeprint", () => { const r = $("#rest"); if (r) r.open = true; });

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spend It Right: creator campaign planner</title>
 <link rel="icon" href="data:,">
-<style>:root{--ground:#e9eef0;--sheet:#fff;--ink:#13242b;--soft:#51646c;--line:#cfd9dd;--main:#0b5d6b;--mark:#f2b134;--bad:#a03c1c;
+<style>:root{--ground:#e9eef0;--sheet:#fff;--ink:#13242b;--soft:#51646c;--line:#cfd9dd;--edge:#6b818a;--ring:#8a5a00;--main:#0b5d6b;--mark:#f2b134;--bad:#a03c1c;
  --s1:#0b5d6b;--s2:#2f8391;--s3:#6aaab4;--s4:#a9cdd3;--body:"Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;--head:Georgia,"Noto Serif",serif}
-@media(prefers-color-scheme:dark){:root{--ground:#0e181c;--sheet:#152329;--ink:#e6eef0;--soft:#9db0b7;--line:#2b3c43;--main:#6cc3cf;--mark:#f2b134;--bad:#f09a78;--s1:#6cc3cf;--s2:#4797a3;--s3:#30707b;--s4:#234f58}}
+@media(prefers-color-scheme:dark){:root{--ground:#0e181c;--sheet:#152329;--ink:#e6eef0;--soft:#9db0b7;--line:#2b3c43;--edge:#5f7d88;--ring:#f2b134;--main:#6cc3cf;--mark:#f2b134;--bad:#f09a78;--s1:#6cc3cf;--s2:#4797a3;--s3:#30707b;--s4:#234f58}::placeholder{color:var(--soft)}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 var(--body)}
 main{max-width:820px;margin:0 auto;padding:0 20px}
@@ -17,11 +17,12 @@ p{margin:.5rem 0;max-width:65ch}a{color:var(--main)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:6px;padding:.65rem 1.1rem;background:var(--main);color:var(--sheet);font-weight:600;white-space:nowrap}
-button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.skip{position:absolute;left:8px;top:-9rem;z-index:1;background:var(--sheet);color:var(--main);padding:.5rem .8rem;border-radius:6px}.skip:focus{top:8px}
 .link{background:none;color:var(--main);padding:.2rem .1rem;font-weight:400;text-decoration:underline;text-underline-offset:3px;margin-right:.7rem}
 #start{padding:12vh 0 4rem}.lead{font-size:1.15rem;color:var(--soft)}
 #goal-form{margin:1.8rem 0 .8rem;display:grid;gap:.8rem;justify-items:start}
-textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem}
+textarea,input{width:100%;background:var(--sheet);border:1px solid var(--edge);border-radius:8px;padding:.8rem 1rem}
 .hint,.small{color:var(--soft);font-size:.94rem}#ask{border-left:4px solid var(--mark);padding:.3rem 0 .3rem 1rem;font-size:1.1rem}
 #memo{background:var(--sheet);border-radius:10px;margin:28px 0;padding:clamp(20px,5vw,48px)}
 #memo h1{font-size:clamp(1.6rem,4.6vw,2.3rem);margin:.2rem 0 .8rem}
@@ -30,7 +31,8 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .strip{display:flex;height:56px;gap:2px;margin:1.5rem 0 .4rem;border-radius:6px;overflow:hidden}
 .strip a{display:grid;place-items:center;min-width:4px;color:#fff;font-size:.8rem;text-decoration:none;overflow:hidden;transition:flex-grow .5s ease}
 .strip a:nth-child(4n+1){background:var(--s1)}.strip a:nth-child(4n+2){background:var(--s2)}.strip a:nth-child(4n+3){background:var(--s3)}.strip a:nth-child(4n){background:var(--s4)}
-.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#13242b}
+.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#13242b;box-shadow:inset 0 0 0 1px var(--s1)}
+.strip a:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
 .strip .held{border:1px dashed var(--soft);background:none;color:var(--ink);display:grid;place-items:center;font-size:.8rem;border-radius:0 6px 6px 0;overflow:hidden}
 @media(prefers-color-scheme:dark){.strip a{color:#0e181c}.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#e6eef0}}
 .pick{display:grid;grid-template-columns:8.2rem 1fr;gap:0 1.4rem;padding:1.1rem 0;border-top:1px solid var(--line);scroll-margin-top:12px}
@@ -39,8 +41,8 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .first{margin-top:1.8rem}#rest summary{padding:1rem 0;border-top:1px solid var(--line);cursor:pointer;font-weight:600}.link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .pick h3{margin:0;font-size:1.05rem}.pick p{margin:.25rem 0}
 .range{height:22px;position:relative;margin:.5rem 0 0;max-width:430px}
-.range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s3)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
-.range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--mark)}
+.range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s2)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
+.range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--ring)}
 .check{color:var(--bad)}ul{padding-left:1.15rem;margin:.4rem 0;max-width:65ch}li{margin:.35rem 0}
 .act{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem;align-items:center}.quiet{background:none;border:1px solid var(--line);color:var(--ink)}
 .done{background:color-mix(in srgb,var(--main) 12%,transparent);padding:1rem 1.2rem;border-radius:8px;margin-top:2rem}
@@ -48,13 +50,17 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 #reply-form .row{display:flex;gap:.6rem}#talk{max-height:24vh;overflow:auto}#talk p{margin:.2rem 0 .7rem}#talk .me{color:var(--soft)}
 #chips{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px 9px}#hints{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}#chips button,#hints button{background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:.92rem;padding:.35rem .75rem;border-radius:18px}
 footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);font-size:.86rem}
-@media(max-width:560px){#talk{max-height:13vh}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
+@media(max-width:560px){#talk{max-height:min(22vh,12rem)}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
+/* High zoom leaves too little height to pin the reply bar over the page. */
+@media(max-height:500px){#reply-form{position:static}#talk{max-height:50vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{#reply-form,.act{display:none!important}body{background:#fff}}
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main">Skip to main content</a>
+<a class="skip" href="#reply" id="skip-reply" hidden>Skip to the reply box</a>
+<main id="main" tabindex="-1">
   <section id="start">
     <h1>Tell me what you are launching.</h1>
     <p class="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
@@ -73,7 +79,7 @@ footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);fo
   <article id="memo" hidden></article>
 </main>
 <form id="reply-form" hidden>
-  <div id="talk" role="log" aria-live="polite"></div>
+  <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
   <div id="chips"></div>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
@@ -1007,6 +1013,9 @@ loaded.catch(noData);
 const names = ts => ts.map(t => NAMES[t]).join(", ").replace(/, ([^,]*)$/, " and $1");
 const langName = { "indian-latin": "Hindi or English, Indian titles", latin: "Titles in Latin script" };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// Redrawing removes the control that had focus; callers check this first, then move focus themselves.
+const focusIn = s => $(s).contains(document.activeElement);
+const focusHeadline = () => $("#memo h1").focus({ preventScroll: true });
 
 function assumptions(b) {
   const main = Object.entries(b.topics).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]);
@@ -1109,10 +1118,10 @@ function draw(note) {
   if (note) kids.push(el("p", { className: "changed", textContent: note }));
   kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}”` }));
   if (!p.chosen.length) {
-    kids.push(el("h1", { textContent: "I can't recommend spending on this yet." }),
+    kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: "No creator in my data fits these limits. Loosen one: try any language, a different topic, or a larger budget." }));
   } else {
-    kids.push(el("h1", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
+    kids.push(el("h1", { tabIndex: -1, textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. Expect about ${count(p.total.mid)} views.` }),
       gap(p),
       el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
@@ -1122,7 +1131,9 @@ function draw(note) {
       s.setAttribute("aria-label", `Creator ${a.c.id}, ${rupees(a.cost)}`); s.style.flex = `${a.cost} 1 0`; strip.append(s);
     });
     if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
-    kids.push(strip, el("p", { className: "small", textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }));
+    // Narrow segments carry no label, so the caption opens the same split as text.
+    kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
+      el("ul", {}, ...p.chosen.map(a => el("li", { textContent: `Creator ${a.c.id}: ${rupees(a.cost)}` })), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
     const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
     kids.push(el("h2", { textContent: "Whom to pay, and why" }),
       el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
@@ -1138,9 +1149,11 @@ function draw(note) {
       el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
       el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
       el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p)));
-    if (approved) kids.push(el("div", { className: "done", role: "status" }, el("strong", { textContent: "Approved." }),
+    const startOver = el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() });
+    if (approved) kids.push(el("div", { className: "done" }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next: get real quotes, then check the flagged creators." }),
-      el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() })));
+      el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
+        el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver)));
     else {
       // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
       const brief = { ...p.brief, budget: Math.round(p.brief.budget * 0.3 / 5000) * 5000 }, first = brief.budget >= 100000 && !p.brief.must.length ? makePlan(data, brief) : null;
@@ -1148,7 +1161,7 @@ function draw(note) {
         el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(brief, ["cut the plan to a first round"]) })));
       kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
-      el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() })));
+      startOver));
     }
   }
   if (!p.chosen.length && history.length) kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Undo last change", onclick: undo })));
@@ -1163,12 +1176,18 @@ function chips() {
   const list = idea ? [["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", () => { idea = null; say("Kept as it was."); chips(); }]] : offer ? [["Yes, add them", () => accept()], ["No, keep the plan", () => { offer = null; say("Kept as it was."); chips(); }]] : [
     f && [`Why not Creator ${f.c.id}?`], plan.brief.budget > 600000 && ["Cut the budget to ₹6,00,000"], ["Play it safer"],
     big && [`Drop Creator ${big.c.id}`], ["What if I had 50% more?"], ["Who is the riskiest?"], ["Can we get 1 crore views?"], ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
-  $("#chips").replaceChildren(...list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
+  showChips(list.map(([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) })));
+}
+function showChips(buttons) {
+  const had = focusIn("#chips");
+  $("#chips").replaceChildren(...buttons);
+  if (had) buttons[0]?.focus();
 }
 
 function say(text, me) {
   const p = el("p", { textContent: text, className: me ? "me" : "" });
   $("#talk").append(p);
+  $("#talk").tabIndex = 0; // keyboard scrolling; set once it has content, so there is no empty tab stop
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
   p.scrollIntoView({ block: "nearest" });
 }
@@ -1194,17 +1213,40 @@ const tooSmall = brief => {
 function change(asked, said) {
   const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
   if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
+  const fromMemo = focusIn("#memo");
   history.push(plan); approved = false; offer = null;
   plan = makePlan(data, brief);
-  const note = compare(old, plan, notes);
-  draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
+  draw(compare(old, plan, notes));
+  if (fromMemo) focusHeadline();
+  say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.`);
   if (failed.length) say(failed.join(" "));
   cautions(plan).forEach(t => say(t));
-  $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  // On short screens the reply bar is not pinned, so scrolling away would lose the focused reply control.
+  if (getComputedStyle($("#reply-form")).position === "sticky" || !focusIn("#reply-form"))
+    $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)} for about ${count(plan.total.mid)} views.` : "No creator fits now.";
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
-function undo() { plan = history.pop(); approved = false; offer = null; draw("Back to the previous version."); say("Back to the previous version."); }
-function approve() { if (!plan.chosen.length) return say("There is nothing to approve yet."); approved = true; draw(); say("Approved. Nothing has been sent or paid."); $(".done").scrollIntoView({ block: "center" }); }
+// Undo takes back the approval first, then earlier changes.
+function undo() {
+  const fromMemo = focusIn("#memo");
+  offer = null;
+  if (approved) {
+    approved = false; draw(); say("Approval withdrawn.");
+    if (fromMemo) $("#memo .act button").focus();
+    return;
+  }
+  plan = history.pop(); draw("Back to the previous version.");
+  if (fromMemo) focusHeadline();
+  say(`Back to the previous version. ${now()}`);
+}
+function approve() {
+  if (!plan.chosen.length) return say("There is nothing to approve yet.");
+  const fromMemo = focusIn("#memo");
+  approved = true; draw(); say("Approved. Nothing has been sent or paid.");
+  $(".done").scrollIntoView({ block: "center" });
+  if (fromMemo) $(".done button").focus({ preventScroll: true });
+}
 
 function reply(text, quiet) {
   if (!text.trim()) return;
@@ -1356,7 +1398,7 @@ function act(r, text) {
     const a = plan.chosen.filter(x => x.doubtful).sort((x, y) => y.cost - x.cost)[0] || [...plan.chosen].sort((x, y) => (y.mid - y.lo) * y.cost - (x.mid - x.lo) * x.cost)[0];
     return say(`Creator ${a.c.id}, with ${rupees(a.cost)} at stake. A bad result would be ${count(10 ** a.lo)} views a post, against the ${count(a.views)} I expect.${doubts(a).length ? " What worries me: " + doubts(a).join("; ") + "." : ""} Say "drop creator ${a.c.id}" and I'll move the money.`);
   }
-  if (r.ask === "undo") return history.length ? undo() : say("This is the first version, so there is nothing to undo.");
+  if (r.ask === "undo") return history.length || approved ? undo() : say("This is the first version, so there is nothing to undo.");
   if (r.ask === "thanks") return say("Good. Approve the plan when you're ready, or keep pushing back.");
   if (r.ask === "unknown") return say("My data has no gender or age for creators or their viewers, so I won't guess. I can choose by topic, language or size.");
   if (r.ask === "expensive") return reply(`What if I had ${rupees(Math.round(plan.brief.budget * 0.7 / 5000) * 5000)}?`);
@@ -1391,8 +1433,8 @@ async function guess(text) {
   if (kind === "?" && first.p >= 0.35) { say(`I took that as "${act}"`); return reply(act, true); }
   const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
   say("I'm not sure what you meant. Is it one of these?");
-  $("#chips").replaceChildren(...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
-    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } }));
+  showChips([...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
+    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } })]);
 }
 
 async function begin(text) {
@@ -1412,8 +1454,8 @@ async function begin(text) {
     return;
   }
   plan = makePlan(data, b);
-  $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false;
-  draw(); scrollTo(0, 0);
+  $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
+  draw(); scrollTo(0, 0); focusHeadline();
 }
 $("#goal-form").addEventListener("submit", e => { e.preventDefault();
   if ($("#goal").value.trim()) return begin($("#goal").value);
@@ -1425,6 +1467,15 @@ document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click"
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
 if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500), () => {});
+// Keyboard focus must not end up behind the pinned reply bar.
+addEventListener("focusin", e => {
+  const bar = $("#reply-form");
+  if (bar.hidden || bar.contains(e.target) || !e.target.matches(":focus-visible")) return;
+  requestAnimationFrame(() => {
+    const over = e.target.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+    if (over > 0) scrollBy({ top: Math.min(over + 8, e.target.getBoundingClientRect().top), behavior: "instant" });
+  });
+});
 addEventListener("beforeprint", () => { const r = $("#rest"); if (r) r.open = true; });
 
 return {  };

@@ -1,6 +1,6 @@
-:root{--ground:#e9eef0;--sheet:#fff;--ink:#13242b;--soft:#51646c;--line:#cfd9dd;--main:#0b5d6b;--mark:#f2b134;--bad:#a03c1c;
+:root{--ground:#e9eef0;--sheet:#fff;--ink:#13242b;--soft:#51646c;--line:#cfd9dd;--edge:#6b818a;--ring:#8a5a00;--main:#0b5d6b;--mark:#f2b134;--bad:#a03c1c;
  --s1:#0b5d6b;--s2:#2f8391;--s3:#6aaab4;--s4:#a9cdd3;--body:"Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;--head:Georgia,"Noto Serif",serif}
-@media(prefers-color-scheme:dark){:root{--ground:#0e181c;--sheet:#152329;--ink:#e6eef0;--soft:#9db0b7;--line:#2b3c43;--main:#6cc3cf;--mark:#f2b134;--bad:#f09a78;--s1:#6cc3cf;--s2:#4797a3;--s3:#30707b;--s4:#234f58}}
+@media(prefers-color-scheme:dark){:root{--ground:#0e181c;--sheet:#152329;--ink:#e6eef0;--soft:#9db0b7;--line:#2b3c43;--edge:#5f7d88;--ring:#f2b134;--main:#6cc3cf;--mark:#f2b134;--bad:#f09a78;--s1:#6cc3cf;--s2:#4797a3;--s3:#30707b;--s4:#234f58}::placeholder{color:var(--soft)}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 var(--body)}
 main{max-width:820px;margin:0 auto;padding:0 20px}
@@ -10,11 +10,12 @@ p{margin:.5rem 0;max-width:65ch}a{color:var(--main)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:6px;padding:.65rem 1.1rem;background:var(--main);color:var(--sheet);font-weight:600;white-space:nowrap}
-button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.skip{position:absolute;left:8px;top:-9rem;z-index:1;background:var(--sheet);color:var(--main);padding:.5rem .8rem;border-radius:6px}.skip:focus{top:8px}
 .link{background:none;color:var(--main);padding:.2rem .1rem;font-weight:400;text-decoration:underline;text-underline-offset:3px;margin-right:.7rem}
 #start{padding:12vh 0 4rem}.lead{font-size:1.15rem;color:var(--soft)}
 #goal-form{margin:1.8rem 0 .8rem;display:grid;gap:.8rem;justify-items:start}
-textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem}
+textarea,input{width:100%;background:var(--sheet);border:1px solid var(--edge);border-radius:8px;padding:.8rem 1rem}
 .hint,.small{color:var(--soft);font-size:.94rem}#ask{border-left:4px solid var(--mark);padding:.3rem 0 .3rem 1rem;font-size:1.1rem}
 #memo{background:var(--sheet);border-radius:10px;margin:28px 0;padding:clamp(20px,5vw,48px)}
 #memo h1{font-size:clamp(1.6rem,4.6vw,2.3rem);margin:.2rem 0 .8rem}
@@ -23,7 +24,8 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .strip{display:flex;height:56px;gap:2px;margin:1.5rem 0 .4rem;border-radius:6px;overflow:hidden}
 .strip a{display:grid;place-items:center;min-width:4px;color:#fff;font-size:.8rem;text-decoration:none;overflow:hidden;transition:flex-grow .5s ease}
 .strip a:nth-child(4n+1){background:var(--s1)}.strip a:nth-child(4n+2){background:var(--s2)}.strip a:nth-child(4n+3){background:var(--s3)}.strip a:nth-child(4n){background:var(--s4)}
-.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#13242b}
+.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#13242b;box-shadow:inset 0 0 0 1px var(--s1)}
+.strip a:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
 .strip .held{border:1px dashed var(--soft);background:none;color:var(--ink);display:grid;place-items:center;font-size:.8rem;border-radius:0 6px 6px 0;overflow:hidden}
 @media(prefers-color-scheme:dark){.strip a{color:#0e181c}.strip a:nth-child(4n+3),.strip a:nth-child(4n){color:#e6eef0}}
 .pick{display:grid;grid-template-columns:8.2rem 1fr;gap:0 1.4rem;padding:1.1rem 0;border-top:1px solid var(--line);scroll-margin-top:12px}
@@ -32,8 +34,8 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 .first{margin-top:1.8rem}#rest summary{padding:1rem 0;border-top:1px solid var(--line);cursor:pointer;font-weight:600}.link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .pick h3{margin:0;font-size:1.05rem}.pick p{margin:.25rem 0}
 .range{height:22px;position:relative;margin:.5rem 0 0;max-width:430px}
-.range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s3)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
-.range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--mark)}
+.range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s2)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
+.range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--ring)}
 .check{color:var(--bad)}ul{padding-left:1.15rem;margin:.4rem 0;max-width:65ch}li{margin:.35rem 0}
 .act{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem;align-items:center}.quiet{background:none;border:1px solid var(--line);color:var(--ink)}
 .done{background:color-mix(in srgb,var(--main) 12%,transparent);padding:1rem 1.2rem;border-radius:8px;margin-top:2rem}
@@ -41,6 +43,8 @@ textarea,input{width:100%;background:var(--sheet);border:1px solid var(--line);b
 #reply-form .row{display:flex;gap:.6rem}#talk{max-height:24vh;overflow:auto}#talk p{margin:.2rem 0 .7rem}#talk .me{color:var(--soft)}
 #chips{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px 9px}#hints{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}#chips button,#hints button{background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:.92rem;padding:.35rem .75rem;border-radius:18px}
 footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);font-size:.86rem}
-@media(max-width:560px){#talk{max-height:13vh}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
+@media(max-width:560px){#talk{max-height:min(22vh,12rem)}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
+/* High zoom leaves too little height to pin the reply bar over the page. */
+@media(max-height:500px){#reply-form{position:static}#talk{max-height:50vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{#reply-form,.act{display:none!important}body{background:#fff}}
