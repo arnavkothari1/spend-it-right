@@ -60,7 +60,7 @@ PAGE = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Spend It 
 h1{{font:400 25pt/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0 0 4pt}}h2{{font:400 15pt/1.25 Georgia,"Noto Serif","DejaVu Serif",serif;margin:15pt 0 4pt;break-after:avoid}}
 p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}a{{color:#0b5d6b}}
 table{{border-collapse:collapse;width:100%;margin:7pt 0;font-size:9.4pt;break-inside:avoid}}th,td{{text-align:left;padding:3.5pt 6pt 3.5pt 0;border-bottom:1px solid #cfd9dd;vertical-align:top}}th{{font-weight:600}}
-figure{{margin:8pt 0;break-inside:avoid}}figcaption{{font-size:9.2pt;color:#51646c;margin-top:3pt}}svg{{width:100%;display:block}}svg text{{font:12px Inter;fill:#13242b}}svg text{{paint-order:stroke;stroke:#fff;stroke-width:4px}}svg .s{{fill:#51646c}}svg .b{{font-weight:600}}
+figure{{margin:8pt 0;break-inside:avoid}}figcaption{{font-size:9.2pt;color:#51646c;margin-top:3pt}}svg{{width:100%;display:block}}svg text{{font:12px Inter,sans-serif;fill:#13242b}}svg text{{paint-order:stroke;stroke:#fff;stroke-width:4px}}svg .s{{fill:#51646c}}svg .b{{font-weight:600}}
 img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
 <h1>Spend It Right</h1><p class="lead">A planner that turns a brand's goal and budget into a creator plan a manager can question, change and approve.</p>
 <p><a href="https://arnavkothari1.github.io/spend-it-right/">Try the planner</a>: arnavkothari1.github.io/spend-it-right<br><a href="https://github.com/arnavkothari1/spend-it-right">Code and steps to reproduce</a>: github.com/arnavkothari1/spend-it-right</p>
@@ -73,7 +73,7 @@ img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 
 <h2>What the manager sees</h2>
 <p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
-<figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Creators are numbered, never named. Prices are simulated.</figcaption></figure>
+<figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Prices are simulated.</figcaption></figure>
 <p style="break-after:avoid">The manager then pushes back in plain words. These are the planner's own replies to that plan, in order:</p>
 <table><tr><th style="width:30%">The manager says<th>The planner answers</tr>TALK</table>
 <p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so.</p>
@@ -118,7 +118,8 @@ img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>The data is from 2019.</b> A live version needs current data, with views recorded on a schedule.</li>
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
-<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 31 properly, offered the right meaning as a button for 11, could not follow 9 and misread 9. Three of those 9 changed the plan, and we have fixed them since. The first 60 had 21, but the last four sets show no steady improvement. Hinglish is checked only on our own sentences. Every change is shown and can be undone.</li></ul>
+<li><b>Creators can be traced.</b> Names are removed and creators are numbered, but someone with the source data could match the figures back to channels.</li>
+<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 31 properly, offered the right meaning as a button for 11, could not follow 9 and misread 9. Three of those 9 changed the plan, and we have fixed them since. The first 60 had 21, but the last four sets show no steady improvement. These scores were measured before our latest fixes to the reader, so they do not describe the current one. Hinglish is checked only on our own sentences. Every change is shown and can be undone.</li></ul>
 <p>The repository's README shows how to reproduce every figure.</p></html>"""
 
 
@@ -130,7 +131,8 @@ def main():
     time.sleep(1)
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(executable_path="/usr/bin/google-chrome")
+            linux = "/usr/bin/google-chrome"
+            b = p.chromium.launch(**({"executable_path": linux} if Path(linux).exists() else {"channel": "chrome"}))
             g = b.new_page(viewport={"width": 900, "height": 1000}, device_scale_factor=2, reduced_motion="reduce")
             g.goto("http://localhost:8123/")
             for text in ("We want to promote our new sunscreen to college students", "10 lakh"):
@@ -139,6 +141,7 @@ def main():
                 g.wait_for_timeout(300)
             g.wait_for_selector(".pick")
             g.add_style_tag(content="form,.chips,#talk,#dock{visibility:hidden}")
+            g.evaluate("document.activeElement.blur()")  # no focus outline in the picture
             m, second = g.locator("#memo").bounding_box(), g.locator(".pick").nth(1).bounding_box()
             g.screenshot(path=www / "shot.png", full_page=True,
                          clip={"x": m["x"], "y": m["y"], "width": m["width"], "height": second["y"] - m["y"]})

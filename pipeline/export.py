@@ -1,4 +1,4 @@
-"""Score creators as of 1 August 2019 and write the anonymised file the app reads."""
+"""Score creators as of 1 August 2019 and write the file the app reads, with names removed."""
 import json
 import secrets
 from collections import Counter
@@ -17,7 +17,7 @@ OTHERS = 1200            # creators without an Indian audience, drawn at random,
 
 
 def two_figures(x):
-    """Round so a follower count cannot be matched back to one channel."""
+    """Round to make matching a follower count to a channel harder. It does not prevent it."""
     k = 10 ** (int(np.floor(np.log10(x))) - 1)
     return int(round(x / k) * k)
 

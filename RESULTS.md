@@ -93,6 +93,8 @@ On 836 creators from late 2024, using only the features both datasets share, the
   planning date. This affects our model and the own-average baseline alike.
 - Follower counts and channel totals are weekly snapshots dated before the planning date.
 - All prices are simulated.
+- Names are removed and creators are numbered, but someone with the source data
+  could match the figures back to channels.
 
 ## Understanding the manager
 We asked Qwen3-4B to play thirty kinds of manager and write replies to a plan, in six sets of 60. We scored

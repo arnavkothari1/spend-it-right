@@ -53,3 +53,5 @@ country, which is guessed from the language of titles.
   a phone. If it fails to load, the rules still work.
 - It plans as if today were 1 August 2019, the last date the main dataset supports.
 - It predicts views, not sales.
+- Names are removed and creators are numbered, but someone with the source data
+  could match the figures back to channels.

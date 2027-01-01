@@ -4,6 +4,9 @@ A manager types a goal and a budget. The planner answers with a one-page plan: w
 creators to pay, how much, what to expect, what was given up and what would prove it wrong.
 The manager pushes back in plain words and approves.
 
+Names are removed and creators are numbered,
+but someone with the source data could match the figures back to channels.
+
 Prototype for EnCode 2027. Planner: https://arnavkothari1.github.io/spend-it-right/
 Report: [report/report.pdf](report/report.pdf). Video: [report/video.mp4](report/video.mp4).
 Results are in [RESULTS.md](RESULTS.md); how it works is in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
