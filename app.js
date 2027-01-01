@@ -23,6 +23,13 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // Redrawing removes the control that had focus; callers check this first, then move focus themselves.
 const focusIn = s => $(s).contains(document.activeElement);
 const focusHeadline = () => $("#memo h1").focus({ preventScroll: true });
+// Top of the plan, so the "what changed" note shows; the headline itself when that would leave it off screen.
+function showHeadline() {
+  const memo = $("#memo"), h = $("#memo h1"), bar = $("#reply-form");
+  const room = innerHeight - (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0);
+  const fits = h.getBoundingClientRect().bottom - memo.getBoundingClientRect().top <= room;
+  (fits ? memo : h).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 
 function assumptions(b) {
   const main = Object.entries(b.topics).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]);
@@ -132,15 +139,16 @@ function draw(note) {
       gap(p),
       el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
       el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
-    const strip = el("div", { className: "strip" });
+    // The strip is a picture only: narrow segments are too small to press, so the links are in the list below it.
+    const strip = el("div", { className: "strip", ariaHidden: "true" });
+    const openRest = id => () => { const r = $("#rest"); if (r?.querySelector("#c" + id)) r.open = true; };
     p.chosen.forEach(a => {
-      const s = el("a", { href: "#c" + a.c.id, onclick: () => { const r = $("#rest"); if (r?.querySelector("#c" + a.c.id)) r.open = true; }, title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
-      s.setAttribute("aria-label", `Creator ${a.c.id}, ${rupees(a.cost)}`); s.style.flex = `${a.cost} 1 0`; strip.append(s);
+      const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
+      s.style.flex = `${a.cost} 1 0`; strip.append(s);
     });
     if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
-    // Narrow segments carry no label, so the caption opens the same split as text.
     kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
-      el("ul", {}, ...p.chosen.map(a => el("li", { textContent: `Creator ${a.c.id}: ${rupees(a.cost)}` })), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
+      el("ul", {}, ...p.chosen.map(a => el("li", {}, el("a", { href: "#c" + a.c.id, onclick: openRest(a.c.id), textContent: `Creator ${a.c.id}` }), `: ${rupees(a.cost)}`)), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
     const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
     kids.push(el("h2", { textContent: "Whom to pay, and why" }),
       el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
@@ -188,7 +196,8 @@ function chips() {
 function showChips(buttons) {
   const had = focusIn("#chips");
   $("#chips").replaceChildren(...buttons);
-  if (had) buttons[0]?.focus();
+  // Not the first new button: a second Enter would run something the user did not choose.
+  if (had) $("#chips").focus();
 }
 
 function say(text, me) {
@@ -230,7 +239,7 @@ function change(asked, said) {
   cautions(plan).forEach(t => say(t));
   // On short screens the reply bar is not pinned, so scrolling away would lose the focused reply control.
   if (getComputedStyle($("#reply-form")).position === "sticky" || !focusIn("#reply-form"))
-    $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    showHeadline();
 }
 const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)} for about ${count(plan.total.mid)} views.` : "No creator fits now.";
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
@@ -246,6 +255,7 @@ function undo() {
   plan = history.pop(); draw("Back to the previous version.");
   if (fromMemo) focusHeadline();
   say(`Back to the previous version. ${now()}`);
+  if (fromMemo) showHeadline(); // after say(), which scrolls to the reply on short screens
 }
 function approve() {
   if (!plan.chosen.length) return say("There is nothing to approve yet.");
@@ -444,8 +454,12 @@ async function guess(text) {
     el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } })]);
 }
 
+function invalid(on) {
+  for (const [k, v] of [["aria-invalid", "true"], ["aria-describedby", "error"]]) on ? $("#goal").setAttribute(k, v) : $("#goal").removeAttribute(k);
+}
+
 async function begin(text) {
-  fail("");
+  fail(""); invalid(false);
   try { await loaded; } catch { return noData(); }
   const b = answer(pending, text);
   const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
@@ -467,8 +481,9 @@ async function begin(text) {
 $("#goal-form").addEventListener("submit", e => { e.preventDefault();
   if ($("#goal").value.trim()) return begin($("#goal").value);
   fail(pending ? "Type your answer first." : "Type what you are launching and your budget, for example: a sunscreen for college students, ₹10 lakh.");
-  $("#goal").focus();
+  invalid(true); $("#goal").focus();
 });
+$("#goal").addEventListener("input", () => { if ($("#goal").ariaInvalid && $("#goal").value.trim()) { fail(""); invalid(false); } });
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
 $("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
