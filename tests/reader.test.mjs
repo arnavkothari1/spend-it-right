@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { question, readGoal, readReply } from "../app/reader.js";
+import { answer, money, question, readGoal, readReply } from "../app/reader.js";
 
 const brief = readGoal("sunscreen for college students 10 lakh"), order = ["0110", "0567", "1915"];
 const say = t => readReply(t, brief, order);
@@ -201,4 +201,38 @@ test("a goal that says what the product is not leaves that out", () => {
     assert.ok(b.topics.fitness === 1 && !b.topics.beauty, t);
   }
   assert.equal(readGoal("a face wash that is not sticky, 5 lakh").topics.beauty, 1);
+});
+
+test("dollar budgets are refused plainly and never converted", () => {
+  for (const t of ["sunscreen $5000", "sunscreen, 5000 dollars", "sunscreen, USD 50k"]) {
+    const b = readGoal(t);
+    assert.equal(b.budget, null, t); assert.match(question(b).text, /rupees/, t);
+  }
+  const again = answer({ need: "budget", goal: "sunscreen" }, "$5000");
+  assert.equal(again.budget, null); assert.match(question(again).text, /rupees/);
+  for (const t of ["make it $5000", "cut the budget to 5000 dollars", "$5000 kar do"]) assert.deepEqual(say(t), { ask: "dollars" }, t);
+  assert.equal(money("5 lakh, about $6000"), 5e5);
+});
+
+test("a bare budget figure is rupees, a count is not", () => {
+  assert.equal(say("make it 500000").brief.budget, 5e5);
+  assert.equal(say("make it 5,00,000").brief.budget, 5e5);
+  assert.deepEqual([say("make it 8000").ask, say("make it 8000").brief.budget], ["toosmall", 8000]);
+  for (const t of ["make it 5 creators", "make it 5"]) assert.deepEqual([say(t).brief.budget, say(t).brief.maxCreators], [1e6, 5], t);
+  assert.equal(money("1915"), null);
+});
+
+test("a budget that is too small says so", () => {
+  for (const t of ["Cut the budget to ₹500", "make it ₹500"]) assert.deepEqual([say(t).ask, say(t).brief.budget], ["toosmall", 500], t);
+  assert.match(question(answer({ need: "budget", goal: "sunscreen" }, "500"), 20000).text, /₹500 is too small.*₹20,000/);
+});
+
+test("a new product given with the budget replaces the old one", () => {
+  const pending = { need: "budget", goal: "a face wash for students" };
+  const b = answer(pending, "actually we sell protein powder, 5 lakh");
+  assert.deepEqual([b.topics.fitness, b.topics.beauty, b.budget], [1, undefined, 5e5]);
+  for (const t of ["5 lakh", "500000", "5 lakh for students", "5 lakh, it is a gentle face wash"]) {
+    const kept = answer(pending, t);
+    assert.deepEqual([kept.topics.beauty, kept.budget], [1, 5e5], t);
+  }
 });

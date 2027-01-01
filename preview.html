@@ -252,6 +252,25 @@ function makePlan(data, brief, off) {
            total: chosen.length ? expect(chosen) : { lo: 0, mid: 0, hi: 0 } };
 }
 
+// The smallest budget that gets any plan under these limits, from the creators' prices.
+function smallest(data, brief) {
+  for (let budget = STEP; budget <= 1e6; budget += STEP) if (makePlan(data, { ...brief, budget }).chosen.length) return budget;
+  return null;
+}
+
+// Creators asked for who would not be in the plan are taken back out of the request, with the reason, so nothing claims they were added.
+function honest(data, old, brief, notes) {
+  const plan = makePlan(data, brief), asked = brief.must.filter(id => !old.brief.must.includes(id));
+  const out = asked.filter(id => !plan.chosen.some(a => a.c.id === id));
+  if (!out.length) return { brief, notes, failed: [] };
+  const failed = out.map(id => whyNot(data, { ...plan, chosen: [], brief: { ...brief, must: brief.must.filter(x => x !== id) } }, id).text);
+  // Half of a swap is not what was asked for.
+  if (notes.some(n => n.startsWith("replaced "))) return { brief: old.brief, notes: [], failed };
+  const ok = asked.filter(id => !out.includes(id));
+  const kept = notes.flatMap(n => !out.some(id => n.includes(id)) ? [n] : ok.some(id => n.includes(id)) ? [`made sure Creator ${ok.filter(id => n.includes(id)).join(", ")} is in`] : []);
+  return { brief: { ...brief, must: brief.must.filter(id => !out.includes(id)) }, notes: kept, failed };
+}
+
 // Plan again with each agent left out in turn, then judge every version by the full forecast.
 function influence(data, plan) {
   const now = new Set(plan.chosen.map(a => a.c.id)), out = {};
@@ -319,6 +338,8 @@ function whyNot(data, plan, id) {
     return { text: topical ? `Creator ${id} posts in a language this plan leaves out.`
                            : `Creator ${id} posts about ${about}, which does not match this goal.` };
   }
+  const { minFollowers: least, maxFollowers: most } = plan.brief;
+  if (least && c.followers < least || most && c.followers > most) return { text: `Creator ${id} has ${count(c.followers)} followers, outside the size limit you set.` };
   if (c.price > plan.brief.budget) return { text: `Creator ${id} would cost ${rupees(c.price)} a post, more than the whole budget.` };
   const alt = makePlan(data, { ...plan.brief, must: [...plan.brief.must, id] });
   if (!alt.chosen.some(x => x.c.id === id)) return { text: `Creator ${id} no longer fits in the budget beside the creators you insisted on.` };
@@ -340,7 +361,7 @@ function whyNot(data, plan, id) {
   return { text, offer: id, alt };
 }
 
-return { STEP, NAMES, CHECKS, average, INDIAN, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, influence, versus, why, doubts, mostFollowed, whyNot };
+return { STEP, NAMES, CHECKS, average, INDIAN, rupees, each, count, assess, options, choose, expect, chance, budgetFor, makePlan, smallest, honest, influence, versus, why, doubts, mostFollowed, whyNot };
 })();
 const hinglish = (() => {
 // Hinglish (Hindi in English letters) put into the plain English that the rules already read.
@@ -422,6 +443,7 @@ return { isHinglish, englishWords, english };
 })();
 const reader = (() => {
 const { english, englishWords, isHinglish } = hinglish;
+const { rupees } = engine;
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
 // Each entry: words at the start of which a match counts, then how well each topic suits buyers (a judgement).
 const PRODUCTS = [
@@ -485,12 +507,20 @@ const CROWD = `(\\d+(?:\\.\\d+)?)\\s*(crores?|cr|lakhs?|lacs?|l|k|thousand|milli
 const amounts = t => t.match(new RegExp(CROWD));
 function size(n, u = "") { return Math.round(+n * (/^cr/.test(u) ? 1e7 : /^l/.test(u) ? 1e5 : /^(k|t)/.test(u) ? 1e3 : /^m/.test(u) ? 1e6 : 1)); }
 
+// Dollar figures are never read as rupees and never converted; the page asks for rupees instead.
+const DOLLARS = /(?:us\$|\$|\busd\b)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:k|lakhs?|thousand|million|m)\b)?|\d[\d,]*(?:\.\d+)?\s*(?:(?:k|lakhs?|thousand|million|m)\b\s*)?(?:\$|(?:us )?dollars?\b|usd\b|bucks\b)/gi;
+const inDollars = t => t.search(DOLLARS) >= 0 && !money(t);
+// A message that is only a figure: "make it 8000", "₹500". With no words or ₹ it needs five digits, so a creator number is never money.
+const FIGURE = /^(?:(?:please|ok|okay|then|just|and|so),? )*((?:make (?:it|that|the budget)|(?:set|change|cut|reduce|lower|bring|raise|increase) (?:it|that|the budget|budget|our budget|my budget)(?: down| up)? to|budget(?: is| of| to|:)?) *)?(₹|rs\.?|inr)? *(\d+)(?: rupees| total| instead| please)*[.!?]*$/;
+
 function money(text) {
-  const t = list(text.toLowerCase()).replace(new RegExp(CROWD, "g"), " ");
+  const t = list(text.toLowerCase().replace(DOLLARS, " ")).replace(new RegExp(CROWD, "g"), " ");
   const m = t.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|m\b)/);
   if (m) return size(m[1], m[2]);
   const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|be|pay)\s*(\d{4,})/) || t.match(/\buse\s*(\d{5,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
-  return p ? +p[1] : null;
+  if (p) return +p[1];
+  const f = t.trim().match(FIGURE);
+  return f && f[3].length >= (f[1] || f[2] ? 3 : 5) ? +f[3] : null;
 }
 
 const topicsIn = t => Object.keys(TOPIC_WORDS).filter(k => TOPIC_WORDS[k].test(t));
@@ -515,18 +545,28 @@ function readGoal(text) {
   let langs = langsIn(main);
   if (langs.includes("hindi")) langs = [...langs, "indian-latin"];
   return {
-    goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, understood: product || who.length > 0,
+    goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, product, understood: product || who.length > 0,
     market: abroad ? "abroad" : "india", languages: langs, care: /safe|low risk|careful|reliable/.test(t) ? "safe" : "balanced",
     maxPerView: 3, maxPay: null, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
     cannot: CANNOT.filter(([rx]) => rx.test(t)).map(x => x[1]), aim: (t.match(AIMS) || [])[0] || null,
   };
 }
 
-// One question at most, and only when the answer would change the plan.
-function question(b) {
+// The goal after answering a question. A different product given with the budget replaces the old one.
+function answer(pending, text) {
+  if (!pending) return readGoal(text);
+  const fresh = readGoal(text), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
+  const replaced = pending.need === "budget" && fresh.product && !main(fresh).some(k => main(readGoal(pending.goal)).includes(k));
+  const b = replaced ? fresh : readGoal(pending.goal + ". " + text);
+  if (pending.need === "budget") b.budget = money(text) || b.budget || money("₹" + text.replace(/[₹,\s]/g, ""));
+  return b;
+}
+
+// One question at most, and only when the answer would change the plan. `min` is the smallest budget that gets a plan.
+function question(b, min = 10000) {
   if (!b.understood) return { need: "goal", text: "I can't place that product yet. What do its buyers like to watch, for example food, home and DIY, sports or tech?" };
-  if (!b.budget) return { need: "budget", text: "What is the budget? It decides how many creators you can back." };
-  if (b.budget < 10000) return { need: "budget", text: "That is below the cheapest creator I would suggest. What is the most you could spend?" };
+  if (!b.budget) return { need: "budget", text: inDollars(b.goal) ? "The budget must be in rupees; I don't convert currencies. What is it in rupees?" : "What is the budget? It decides how many creators you can back." };
+  if (b.budget < min) return { need: "budget", text: `${rupees(b.budget)} is too small to plan with. The minimum for this goal is ${rupees(min)}. What is the most you could spend?` };
   return null;
 }
 
@@ -540,7 +580,7 @@ function single(text, brief, order) {
   // Asking me to check something is not an instruction to change it. Leave it to the second reader.
   if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
-  if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
+  if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "toosmall", brief: r.brief } : { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? |maybe )?((have|has|had) (you|we|i|they)|am i|any chance|is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, ""))
     || r.brief && !r.ask && /\?\s*$/.test(text) && !/^(please|(can|could) you)\b/i.test(text.trim()))
     return { ask: "whatif", brief: r.brief, note: r.note };
@@ -600,7 +640,7 @@ const idsIn = (t, order) => {
   }
   return ids.sort((a, b) => t.indexOf(a) - t.indexOf(b));
 };
-const plain = (text, brief, order) => isHinglish(text) ? asked(text, english(text, brief.budget, t => {
+const plain = (text, brief, order) => isHinglish(text) && !inDollars(text) ? asked(text, english(text, brief.budget, t => {
   const views = amounts(list(t)), amount = views && /views/.test(views[0]) ? size(views[1], views[2]) : money(t);
   return { ids: idsIn(t, order), topics: topicsIn(t.replace(/\bmoney\b/g, "")), langs: langsIn(t), amount, rupees: amount };
 })) : text;
@@ -652,7 +692,7 @@ function readReply(text, brief, order = []) {
     if (!did && kinds.some(a => a.ask === "declined")) return { asks: kinds, missed };
     if (did && (note.length > 1 || kinds.length || missed.length || asks.length)) {
       const times = now.budget / brief.budget;
-      if (now.budget < 10000) return { ask: "howmuch" };
+      if (now.budget < 10000) return { ask: "toosmall", brief: now };
       const r = { brief: now, note: [...new Set(note)] };
       if (ask || times < 1 / 3 || times > 3) r.ask = "whatif";
       if (asks.length) r.asks = asks;
@@ -667,6 +707,7 @@ function readReply(text, brief, order = []) {
 }
 
 function understood(text, brief, order) {
+  if (inDollars(text)) return { ask: "dollars" };
   const all = money(text);
   text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
   if (!/creator|#\s*\d|\b\d{4}\b/i.test(text.replace(/\d+ creators/gi, "")) && (all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
@@ -821,7 +862,7 @@ function understood(text, brief, order) {
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
     || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
-    || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
+    || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr\b|crore))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
   if (few && !amount) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
@@ -865,7 +906,7 @@ function understood(text, brief, order) {
   return notes.length ? { brief: b, note: notes } : { unclear: true };
 }
 
-return { TOPIC_WORDS, money, readGoal, question, readReply };
+return { TOPIC_WORDS, money, readGoal, answer, question, readReply };
 })();
 const understand = (() => {
 // A second reader for sentences the rules cannot place. A small open language model turns the
@@ -923,9 +964,9 @@ async function meaning(kind, text, wait = 25000) {
 return { pieces, likeliest, wake, meaning };
 })();
 const app = (() => {
-const { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } = engine;
+const { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, NAMES } = engine;
 const { meaning, wake } = understand;
-const { readGoal, readReply, question, money } = reader;
+const { answer, readReply, question } = reader;
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -1113,12 +1154,19 @@ function compare(old, now, notes) {
   return s.join(" ");
 }
 
-function change(brief, notes) {
-  const old = plan;
+const tooSmall = brief => {
+  const min = smallest(data, brief);
+  return min && brief.budget < min ? `${rupees(Math.max(0, brief.budget))} is too small to plan with. The minimum for this goal is ${rupees(min)}.` : null;
+};
+
+function change(asked, said) {
+  const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
+  if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
   history.push(plan); approved = false; offer = null;
   plan = makePlan(data, brief);
   const note = compare(old, plan, notes);
   draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
+  if (failed.length) say(failed.join(" "));
   $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
@@ -1153,7 +1201,8 @@ function act(r, text) {
   if (r.ask === "approvelater") return say("Look at the changed plan first, then approve it.");
   if (r.approve) return approve();
   if (r.brief && !r.ask) {
-    if (r.brief.budget < 10000) return say("That is below the cheapest creator I would suggest. What is the most you could spend?");
+    const small = tooSmall(r.brief);
+    if (small) return say(small);
     if (!Object.keys(r.brief.topics).length) return say("That would leave no topics to look at. Which one matters most?");
     return change(r.brief, r.note);
   }
@@ -1176,7 +1225,9 @@ function act(r, text) {
     return say(`Creator ${r.id}: ${why(a, data)}${d.length ? " What worries me: " + d.join("; ") + "." : ""}`);
   }
   if (r.ask === "whatif") {
-    if (r.brief.budget < 10000 || !Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
+    if (!Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
+    const small = tooSmall(r.brief), { failed } = honest(data, plan, r.brief, r.note);
+    if (small || failed.length) return say(small || failed.join(" "));
     const p = makePlan(data, r.brief);
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
@@ -1226,6 +1277,8 @@ function act(r, text) {
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
   if (r.ask === "platform") return say("My data covers YouTube only, so I can't plan for other platforms. These creators may post elsewhere, but I have no numbers for that.");
+  if (r.ask === "toosmall") return say(tooSmall(r.brief) || "That is too small to plan with.");
+  if (r.ask === "dollars") return say(`The budget must be in rupees; I don't convert currencies. It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}".`);
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
   if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits(plan)}`);
   if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
@@ -1310,13 +1363,8 @@ async function guess(text) {
 
 async function begin(text) {
   await loaded;
-  let b;
-  if (pending) {
-    b = readGoal(pending.goal + ". " + text);
-    if (pending.need === "budget" && !b.budget) { const n = money("₹" + text.replace(/[₹,\s]/g, "")); if (n) b.budget = n; }
-    if (pending.need === "budget" && money(text)) b.budget = money(text);
-  } else b = readGoal(text);
-  const q = question(b), ask = $("#ask"), hints = $("#hints");
+  const b = answer(pending, text);
+  const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
   hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };

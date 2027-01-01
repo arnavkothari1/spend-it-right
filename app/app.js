@@ -1,6 +1,6 @@
-import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, rupees, each, count, NAMES } from "./engine.js";
+import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, NAMES } from "./engine.js";
 import { meaning, wake } from "./understand.js";
-import { readGoal, readReply, question, money } from "./reader.js";
+import { answer, readReply, question } from "./reader.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -188,12 +188,19 @@ function compare(old, now, notes) {
   return s.join(" ");
 }
 
-function change(brief, notes) {
-  const old = plan;
+const tooSmall = brief => {
+  const min = smallest(data, brief);
+  return min && brief.budget < min ? `${rupees(Math.max(0, brief.budget))} is too small to plan with. The minimum for this goal is ${rupees(min)}.` : null;
+};
+
+function change(asked, said) {
+  const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
+  if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
   history.push(plan); approved = false; offer = null;
   plan = makePlan(data, brief);
   const note = compare(old, plan, notes);
   draw(note); say(`Done: I ${and(notes)}. The top of the plan shows what that did.`);
+  if (failed.length) say(failed.join(" "));
   $("#memo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
@@ -228,7 +235,8 @@ function act(r, text) {
   if (r.ask === "approvelater") return say("Look at the changed plan first, then approve it.");
   if (r.approve) return approve();
   if (r.brief && !r.ask) {
-    if (r.brief.budget < 10000) return say("That is below the cheapest creator I would suggest. What is the most you could spend?");
+    const small = tooSmall(r.brief);
+    if (small) return say(small);
     if (!Object.keys(r.brief.topics).length) return say("That would leave no topics to look at. Which one matters most?");
     return change(r.brief, r.note);
   }
@@ -251,7 +259,9 @@ function act(r, text) {
     return say(`Creator ${r.id}: ${why(a, data)}${d.length ? " What worries me: " + d.join("; ") + "." : ""}`);
   }
   if (r.ask === "whatif") {
-    if (r.brief.budget < 10000 || !Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
+    if (!Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
+    const small = tooSmall(r.brief), { failed } = honest(data, plan, r.brief, r.note);
+    if (small || failed.length) return say(small || failed.join(" "));
     const p = makePlan(data, r.brief);
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
@@ -301,6 +311,8 @@ function act(r, text) {
     return say(`Next in line: ${more.map(a => `Creator ${a.c.id} (${rupees(a.c.price)} a post, about ${count(a.views)} views)`).join("; ")}. Say "add creator ${more[0].c.id}" and I'll make room.`);
   }
   if (r.ask === "platform") return say("My data covers YouTube only, so I can't plan for other platforms. These creators may post elsewhere, but I have no numbers for that.");
+  if (r.ask === "toosmall") return say(tooSmall(r.brief) || "That is too small to plan with.");
+  if (r.ask === "dollars") return say(`The budget must be in rupees; I don't convert currencies. It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}".`);
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
   if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits(plan)}`);
   if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
@@ -385,13 +397,8 @@ async function guess(text) {
 
 async function begin(text) {
   await loaded;
-  let b;
-  if (pending) {
-    b = readGoal(pending.goal + ". " + text);
-    if (pending.need === "budget" && !b.budget) { const n = money("₹" + text.replace(/[₹,\s]/g, "")); if (n) b.budget = n; }
-    if (pending.need === "budget" && money(text)) b.budget = money(text);
-  } else b = readGoal(text);
-  const q = question(b), ask = $("#ask"), hints = $("#hints");
+  const b = answer(pending, text);
+  const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
   hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };

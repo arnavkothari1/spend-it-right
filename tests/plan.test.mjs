@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { choose, makePlan, options, whyNot } from "../app/engine.js";
+import { choose, honest, makePlan, options, smallest, whyNot } from "../app/engine.js";
 import { money, question, readGoal, readReply } from "../app/reader.js";
 
 const data = JSON.parse(fs.readFileSync(new URL("../app/creators.json", import.meta.url)));
@@ -65,4 +65,21 @@ test("the app file holds no names, titles, video ids or exact follower counts", 
   const keys = new Set(data.creators.flatMap(c => Object.keys(c)));
   assert.deepEqual([...keys].sort(), ["check", "followers", "id", "lang", "n", "next", "price", "share", "usual"].sort());
   for (const c of data.creators) assert.match(String(c.followers), /^[1-9]\d?0*$/);
+});
+test("the minimum budget comes from the data", () => {
+  const min = smallest(data, goal);
+  assert.ok(makePlan(data, { ...goal, budget: min }).chosen.length);
+  assert.equal(makePlan(data, { ...goal, budget: min - 5000 }).chosen.length, 0);
+});
+test("a creator who cannot be added is never reported as added", () => {
+  const ask = t => { const r = readReply(t, plan.brief, plan.chosen.map(a => a.c.id)); return honest(data, plan, r.brief, r.note); };
+  const none = ask("add creator 9999");
+  assert.deepEqual([none.notes, none.brief.must], [[], []]); assert.match(none.failed[0], /don't have a Creator 9999/);
+  const avoided = data.creators.find(c => c.share.comedy), brief = { ...goal, avoid: [...goal.avoid, "comedy"] };
+  const no = honest(data, makePlan(data, brief), { ...brief, must: [avoided.id] }, [`added Creator ${avoided.id} because you asked`]);
+  assert.deepEqual(no.notes, []); assert.match(no.failed[0], /avoids/);
+  const swap = ask(`swap ${plan.chosen[0].c.id} for creator 9999`);
+  assert.deepEqual([swap.notes, swap.brief], [[], plan.brief]);
+  const id = plan.missed.find(a => a.c.price < 2e5).c.id, some = ask(`add creator ${id} and creator 9999`);
+  assert.deepEqual([some.brief.must, some.notes, some.failed.length], [[id], [`made sure Creator ${id} is in`], 1]);
 });
