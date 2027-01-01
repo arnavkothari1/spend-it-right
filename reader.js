@@ -1,4 +1,5 @@
 import { english, englishWords, isHinglish } from "./hinglish.js";
+import { rupees } from "./engine.js";
 // Turn plain sentences into a brief, and push-back into changes. Works without a language model.
 // Each entry: words at the start of which a match counts, then how well each topic suits buyers (a judgement).
 const PRODUCTS = [
@@ -62,12 +63,20 @@ const CROWD = `(\\d+(?:\\.\\d+)?)\\s*(crores?|cr|lakhs?|lacs?|l|k|thousand|milli
 const amounts = t => t.match(new RegExp(CROWD));
 function size(n, u = "") { return Math.round(+n * (/^cr/.test(u) ? 1e7 : /^l/.test(u) ? 1e5 : /^(k|t)/.test(u) ? 1e3 : /^m/.test(u) ? 1e6 : 1)); }
 
+// Dollar figures are never read as rupees and never converted; the page asks for rupees instead.
+const DOLLARS = /(?:us\$|\$|\busd\b)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:k|lakhs?|thousand|million|m)\b)?|\d[\d,]*(?:\.\d+)?\s*(?:(?:k|lakhs?|thousand|million|m)\b\s*)?(?:\$|(?:us )?dollars?\b|usd\b|bucks\b)/gi;
+const inDollars = t => t.search(DOLLARS) >= 0 && !money(t);
+// A message that is only a figure: "make it 8000", "₹500". With no words or ₹ it needs five digits, so a creator number is never money.
+const FIGURE = /^(?:(?:please|ok|okay|then|just|and|so),? )*((?:make (?:it|that|the budget)|(?:set|change|cut|reduce|lower|bring|raise|increase) (?:it|that|the budget|budget|our budget|my budget)(?: down| up)? to|budget(?: is| of| to|:)?) *)?(₹|rs\.?|inr)? *(\d+)(?: rupees| total| instead| please)*[.!?]*$/;
+
 export function money(text) {
-  const t = list(text.toLowerCase()).replace(new RegExp(CROWD, "g"), " ");
+  const t = list(text.toLowerCase().replace(DOLLARS, " ")).replace(new RegExp(CROWD, "g"), " ");
   const m = t.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|m\b)/);
   if (m) return size(m[1], m[2]);
   const p = t.match(/(?:₹|rs\.?|inr|budget(?: of| is| to)?|to|have|spend|be|pay)\s*(\d{4,})/) || t.match(/\buse\s*(\d{5,})/) || t.match(/\b(\d{5,}) (?:total|budget|rupees|in total)/);
-  return p ? +p[1] : null;
+  if (p) return +p[1];
+  const f = t.trim().match(FIGURE);
+  return f && f[3].length >= (f[1] || f[2] ? 3 : 5) ? +f[3] : null;
 }
 
 const topicsIn = t => Object.keys(TOPIC_WORDS).filter(k => TOPIC_WORDS[k].test(t));
@@ -92,18 +101,28 @@ export function readGoal(text) {
   let langs = langsIn(main);
   if (langs.includes("hindi")) langs = [...langs, "indian-latin"];
   return {
-    goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, understood: product || who.length > 0,
+    goal: text.trim(), budget: money(text), topics, avoid: [...avoid], who, product, understood: product || who.length > 0,
     market: abroad ? "abroad" : "india", languages: langs, care: /safe|low risk|careful|reliable/.test(t) ? "safe" : "balanced",
     maxPerView: 3, maxPay: null, maxShare: 0.3, maxCreators: 10, maxFollowers: null, minFollowers: null, without: [], must: [],
     cannot: CANNOT.filter(([rx]) => rx.test(t)).map(x => x[1]), aim: (t.match(AIMS) || [])[0] || null,
   };
 }
 
-// One question at most, and only when the answer would change the plan.
-export function question(b) {
+// The goal after answering a question. A different product given with the budget replaces the old one.
+export function answer(pending, text) {
+  if (!pending) return readGoal(text);
+  const fresh = readGoal(text), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
+  const replaced = pending.need === "budget" && fresh.product && !main(fresh).some(k => main(readGoal(pending.goal)).includes(k));
+  const b = replaced ? fresh : readGoal(pending.goal + ". " + text);
+  if (pending.need === "budget") b.budget = money(text) || b.budget || money("₹" + text.replace(/[₹,\s]/g, ""));
+  return b;
+}
+
+// One question at most, and only when the answer would change the plan. `min` is the smallest budget that gets a plan.
+export function question(b, min = 10000) {
   if (!b.understood) return { need: "goal", text: "I can't place that product yet. What do its buyers like to watch, for example food, home and DIY, sports or tech?" };
-  if (!b.budget) return { need: "budget", text: "What is the budget? It decides how many creators you can back." };
-  if (b.budget < 10000) return { need: "budget", text: "That is below the cheapest creator I would suggest. What is the most you could spend?" };
+  if (!b.budget) return { need: "budget", text: inDollars(b.goal) ? "The budget must be in rupees; I don't convert currencies. What is it in rupees?" : "What is the budget? It decides how many creators you can back." };
+  if (b.budget < min) return { need: "budget", text: `${rupees(b.budget)} is too small to plan with. The minimum for this goal is ${rupees(min)}. What is the most you could spend?` };
   return null;
 }
 
@@ -117,7 +136,7 @@ function single(text, brief, order) {
   // Asking me to check something is not an instruction to change it. Leave it to the second reader.
   if (r.brief && !r.ask && /^(please )?(check|verify|confirm|clarify|review|specify|see (if|whether)|ensure|make sure)\b/i.test(text.trim()) && !idsIn(text.toLowerCase(), order).length) return { unclear: true };
   const times = r.brief && !r.ask ? r.brief.budget / brief.budget : 1;
-  if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "howmuch" } : { ask: "whatif", brief: r.brief, note: r.note };
+  if (times < 1 / 3 || times > 3) return r.brief.budget < 10000 ? { ask: "toosmall", brief: r.brief } : { ask: "whatif", brief: r.brief, note: r.note };
   if (r.brief && !r.ask && /^(and |so |but |hey,? |maybe )?((have|has|had) (you|we|i|they)|am i|any chance|is|are|was|do (they|these|the|we|you|i|our)|does|did|should|shall|would|will|whats?|who|whos|why|how|which|when|where|(can|could) (we|i))\b/.test(text.toLowerCase().trim().replace(/['’]/g, ""))
     || r.brief && !r.ask && /\?\s*$/.test(text) && !/^(please|(can|could) you)\b/i.test(text.trim()))
     return { ask: "whatif", brief: r.brief, note: r.note };
@@ -177,7 +196,7 @@ const idsIn = (t, order) => {
   }
   return ids.sort((a, b) => t.indexOf(a) - t.indexOf(b));
 };
-const plain = (text, brief, order) => isHinglish(text) ? asked(text, english(text, brief.budget, t => {
+const plain = (text, brief, order) => isHinglish(text) && !inDollars(text) ? asked(text, english(text, brief.budget, t => {
   const views = amounts(list(t)), amount = views && /views/.test(views[0]) ? size(views[1], views[2]) : money(t);
   return { ids: idsIn(t, order), topics: topicsIn(t.replace(/\bmoney\b/g, "")), langs: langsIn(t), amount, rupees: amount };
 })) : text;
@@ -229,7 +248,7 @@ export function readReply(text, brief, order = []) {
     if (!did && kinds.some(a => a.ask === "declined")) return { asks: kinds, missed };
     if (did && (note.length > 1 || kinds.length || missed.length || asks.length)) {
       const times = now.budget / brief.budget;
-      if (now.budget < 10000) return { ask: "howmuch" };
+      if (now.budget < 10000) return { ask: "toosmall", brief: now };
       const r = { brief: now, note: [...new Set(note)] };
       if (ask || times < 1 / 3 || times > 3) r.ask = "whatif";
       if (asks.length) r.asks = asks;
@@ -244,6 +263,7 @@ export function readReply(text, brief, order = []) {
 }
 
 function understood(text, brief, order) {
+  if (inDollars(text)) return { ask: "dollars" };
   const all = money(text);
   text = text.replace(/[’‘]/g, "'").replace(OLD, " ");
   if (!/creator|#\s*\d|\b\d{4}\b/i.test(text.replace(/\d+ creators/gi, "")) && (all || /afford/i.test(text)) && /too (much|high|expensive)|afford|over (the |our |my )?budget|(seems|is|looks|bit) high/i.test(text) || all && !money(text) && /afford|too/i.test(text)) return { ask: "expensive" };
@@ -398,7 +418,7 @@ function understood(text, brief, order) {
   const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
     || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
-    || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr))/);
+    || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr\b|crore))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
   if (few && !amount) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }

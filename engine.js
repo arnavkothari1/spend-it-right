@@ -165,6 +165,25 @@ export function makePlan(data, brief, off) {
            total: chosen.length ? expect(chosen) : { lo: 0, mid: 0, hi: 0 } };
 }
 
+// The smallest budget that gets any plan under these limits, from the creators' prices.
+export function smallest(data, brief) {
+  for (let budget = STEP; budget <= 1e6; budget += STEP) if (makePlan(data, { ...brief, budget }).chosen.length) return budget;
+  return null;
+}
+
+// Creators asked for who would not be in the plan are taken back out of the request, with the reason, so nothing claims they were added.
+export function honest(data, old, brief, notes) {
+  const plan = makePlan(data, brief), asked = brief.must.filter(id => !old.brief.must.includes(id));
+  const out = asked.filter(id => !plan.chosen.some(a => a.c.id === id));
+  if (!out.length) return { brief, notes, failed: [] };
+  const failed = out.map(id => whyNot(data, { ...plan, chosen: [], brief: { ...brief, must: brief.must.filter(x => x !== id) } }, id).text);
+  // Half of a swap is not what was asked for.
+  if (notes.some(n => n.startsWith("replaced "))) return { brief: old.brief, notes: [], failed };
+  const ok = asked.filter(id => !out.includes(id));
+  const kept = notes.flatMap(n => !out.some(id => n.includes(id)) ? [n] : ok.some(id => n.includes(id)) ? [`made sure Creator ${ok.filter(id => n.includes(id)).join(", ")} is in`] : []);
+  return { brief: { ...brief, must: brief.must.filter(id => !out.includes(id)) }, notes: kept, failed };
+}
+
 // Plan again with each agent left out in turn, then judge every version by the full forecast.
 export function influence(data, plan) {
   const now = new Set(plan.chosen.map(a => a.c.id)), out = {};
@@ -232,6 +251,8 @@ export function whyNot(data, plan, id) {
     return { text: topical ? `Creator ${id} posts in a language this plan leaves out.`
                            : `Creator ${id} posts about ${about}, which does not match this goal.` };
   }
+  const { minFollowers: least, maxFollowers: most } = plan.brief;
+  if (least && c.followers < least || most && c.followers > most) return { text: `Creator ${id} has ${count(c.followers)} followers, outside the size limit you set.` };
   if (c.price > plan.brief.budget) return { text: `Creator ${id} would cost ${rupees(c.price)} a post, more than the whole budget.` };
   const alt = makePlan(data, { ...plan.brief, must: [...plan.brief.must, id] });
   if (!alt.chosen.some(x => x.c.id === id)) return { text: `Creator ${id} no longer fits in the budget beside the creators you insisted on.` };
