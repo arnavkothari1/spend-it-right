@@ -236,3 +236,44 @@ test("a new product given with the budget replaces the old one", () => {
     assert.deepEqual([kept.topics.beauty, kept.budget], [1, 5e5], t);
   }
 });
+
+test("a creator topic given with the budget keeps the goal", () => {
+  for (const [t, topic] of [["5 lakh, comedy creators please", "comedy"], ["5 lakh, and focus on food creators", "food"]]) {
+    const b = answer({ need: "budget", goal: "sunscreen" }, t);
+    assert.deepEqual([b.topics.beauty, b.topics[topic], b.budget], [1, 1, 5e5], t);
+  }
+  assert.ok(answer({ need: "budget", goal: "sunscreen" }, "5 lakh, no comedy creators").avoid.includes("comedy"));
+});
+
+test("not minding a removal is consent", () => {
+  for (const t of ["I don't mind if you drop 0110", "I don't mind if you remove 0110", "I don't mind if you drop/remove 0110", "I wouldn't mind dropping 0110", "I wouldn't mind removing 0110"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.without, b.must], [["0110"], []], t);
+  }
+});
+
+test("a negated 'more than' is a ceiling, never an addition", () => {
+  for (const t of ["We don't have more than 5 lakh", "We can't do more than 5 lakh"]) assert.equal(say(t).brief.budget, 5e5, t);
+  for (const t of ["Nobody should get more than 1 lakh", "No single creator should get more than 1 lakh", "Don't pay any creator more than 1 lakh"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.budget, b.maxPay], [1e6, 1e5], t);
+  }
+});
+
+test("refusing big creators does not keep only them", () => {
+  for (const t of ["We don't want big creators", "no big names", "no famous creators"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b.minFollowers, b.maxFollowers], [null, 1e6], t);
+  }
+});
+
+test("the figure we do not have is not the budget, and no change is claimed without one", () => {
+  const r = say("We don't have 10 lakh, we have 5 lakh");
+  assert.deepEqual([r.brief.budget, r.note], [5e5, ["changed the budget"]]);
+  assert.deepEqual(say("we have 10 lakh").note, ["kept the budget as it is"]);
+});
+
+test("wondering aloud changes nothing by itself", () => {
+  for (const t of ["Tell me if 5 lakh would work", "I wonder whether we should drop 0110", "Tell me if we can drop 0110 and cut to 5 lakh"])
+    assert.equal(say(t).ask, "whatif", t);
+});
