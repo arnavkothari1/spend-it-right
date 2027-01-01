@@ -425,7 +425,7 @@ function act(r, text) {
       (m.total.mid ? `Paying the most-followed creators instead would bring about ${count(m.total.mid)} views, against ${count(plan.total.mid)} here. ` : "") + "The weak points are listed under \"What would prove me wrong\". Which creator bothers you most?");
   }
   if (r.ask === "unspent") return say(plan.left >= 5000 ? `${rupees(plan.left)} is unspent, because the next best options cost more than ₹${plan.brief.maxPerView} a view or break a limit. Say "spend it all" to override me.` : "Nothing meaningful is left: the plan uses the budget.");
-  if (r.ask === "names") return say("I keep creators anonymous, and nobody has been contacted. The project team holds the private list that links each number to a channel.");
+  if (r.ask === "names") return say("Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Nobody has been contacted. The project team holds the list that links each number to a channel.");
   if (r.ask === "prices") return say("The prices are simulated from each creator's followers and usual views. Nobody has quoted them. Get real quotes, then tell me to drop anyone who costs too much.");
   if (r.ask === "assumptions") return say(assumptions(plan.brief) + ` I kept any one creator to ${Math.round(plan.brief.maxShare * 100)}% of the budget and the plan to ${plan.brief.maxCreators} creators, except where you asked for someone by name.`);
   if (r.ask === "followed") {
