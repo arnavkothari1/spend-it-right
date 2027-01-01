@@ -1,6 +1,7 @@
-import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, cautions, NAMES } from "./engine.js";
+import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, cautions, firstRound, verdict, explain, nextSteps, NAMES } from "./engine.js";
 import { meaning, wake } from "./understand.js";
 import { answer, readReply, question } from "./reader.js";
+import { save, load, forget } from "./saved.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -16,6 +17,14 @@ const loaded = fetch("creators.json").then(r => r.json()).then(d => {
 });
 const noData = () => fail("I couldn't load the creator data, so I can't draft a plan. Check your connection and reload the page.");
 loaded.catch(noData);
+const storage = () => { try { return localStorage; } catch { return null; } };
+// An approval only holds for the same creators at the same prices.
+const signature = p => p.chosen.map(a => `${a.c.id}:${a.cost}`).join();
+function keep() {
+  const ok = save(storage(), { brief: plan.brief, history: history.slice(-20).map(p => p.brief), approved, signature: signature(plan) });
+  $("#kept").textContent = ok ? "Your goal, your changes and any approval are saved in this browser only, until you start over. Nothing you type is sent anywhere."
+    : "This browser would not let me save your plan, so a reload will lose it.";
+}
 
 const names = ts => ts.map(t => NAMES[t]).join(", ").replace(/, ([^,]*)$/, " and $1");
 const langName = { "indian-latin": "Hindi or English, Indian titles", latin: "Titles in Latin script" };
@@ -126,6 +135,19 @@ function wrong(p) {
   ];
 }
 
+function startOver() {
+  const button = el("button", { type: "button", id: "startover", className: "quiet", textContent: "Start over" });
+  const cancel = () => { box.replaceWith(button); button.focus(); };
+  const no = el("button", { type: "button", textContent: "No, keep this plan", onclick: cancel });
+  const box = el("div", { className: "confirm", role: "group", onkeydown: e => { if (e.key === "Escape") cancel(); } },
+    el("p", { id: "sure", textContent: "Start over? This plan, your changes and any approval will be erased." }), no,
+    el("button", { type: "button", className: "quiet", textContent: "Yes, erase and start over", onclick: () => { forget(storage()); location.reload(); } }));
+  box.setAttribute("aria-labelledby", "sure");
+  // Focus lands on "No", so a second Enter keeps the plan.
+  button.onclick = () => { button.replaceWith(box); no.focus(); };
+  return button;
+}
+
 function draw(note) {
   const p = plan, memo = $("#memo");
   const kids = [];
@@ -164,26 +186,27 @@ function draw(note) {
       el("h2", { textContent: "Where the evidence disagreed" }), ul(settled(p)),
       el("h2", { textContent: "What this plan gives up" }), ul(gaveUp(p)),
       el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p)));
-    const startOver = el("button", { type: "button", className: "quiet", textContent: "Start over", onclick: () => location.reload() });
     if (approved) kids.push(el("div", { className: "done" }, el("strong", { textContent: "Approved." }),
-      el("p", { textContent: "Nothing has been sent or paid. Next: get real quotes, then check the flagged creators." }),
+      el("p", { textContent: "Nothing has been sent or paid. Next:" }),
+      el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))),
       el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
-        el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver)));
+        el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver())));
     else {
       // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
-      const brief = { ...p.brief, budget: Math.round(p.brief.budget * 0.3 / 5000) * 5000 }, first = brief.budget >= 100000 && !p.brief.must.length ? makePlan(data, brief) : null;
-      if (first?.chosen.length) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} should bring about ${count(first.total.mid)} views. `,
-        el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(brief, ["cut the plan to a first round"]) })));
+      const first = firstRound(data, p);
+      if (first) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} should bring about ${count(first.total.mid)} views. `,
+        el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(first.brief, ["cut the plan to a first round"]) })));
       kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
-      startOver));
+      startOver()));
     }
   }
-  if (!p.chosen.length && history.length) kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Undo last change", onclick: undo })));
+  if (!p.chosen.length) kids.push(el("div", { className: "act" }, history.length ? el("button", { type: "button", textContent: "Undo last change", onclick: undo }) : null, startOver()));
   // Straight after the headline block, so a broken limit is never far down the page.
   kids.splice(kids.findIndex(k => k?.tagName === "H1") + 1, 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
   memo.replaceChildren(...kids.filter(Boolean));
   chips();
+  keep();
 }
 
 function chips() {
@@ -309,12 +332,11 @@ function act(r, text) {
   if (r.ask === "why") {
     const a = plan.chosen.find(x => x.c.id === r.id);
     if (!a) return reply(`Why not creator ${r.id}?`);
-    const d = doubts(a);
     if (r.cost) {
       const mine = a.cost / (a.views * a.posts), all = plan.chosen.map(x => x.cost / (x.views * x.posts)).sort((x, y) => x - y), rank = all.filter(x => x < mine).length + 1;
       return say(`Creator ${r.id} costs ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, or ${each(mine)} for each likely view. That is ${rank === 1 ? "the best rate" : rank === all.length ? "the dearest rate" : `number ${rank} of ${all.length} for value`} in this plan. The price is simulated, so get a real quote. Say "drop creator ${r.id}" and I'll move the money.`);
     }
-    return say(`Creator ${r.id}: ${why(a, data)}${d.length ? " What worries me: " + d.join("; ") + "." : ""}`);
+    return say(explain(plan, a, data));
   }
   if (r.ask === "whatif") {
     if (!Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
@@ -391,7 +413,13 @@ function act(r, text) {
     const list = r.topic ? [r.topic] : [...new Set(plan.chosen.map(a => a.topic))];
     return say(`${list.map(k => `${NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
   }
-  if (r.ask === "restart") { location.reload(); return; }
+  if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); return $("#startover").click(); }
+  if (r.ask === "wait") {
+    const first = firstRound(data, plan);
+    say(verdict(plan, first).join(" ") + (first ? " Shall I show that plan?" : ""));
+    if (first) { offer = null; idea = { brief: first.brief, note: ["cut the plan to a first round"] }; chips(); }
+    return;
+  }
   if (r.ask === "fake") {
     const odd = plan.chosen.filter(a => a.doubtful);
     return say((odd.length ? `Check ${odd.map(a => `Creator ${a.c.id} (${doubts(a)[0]})`).join("; ")}. ` : "Nobody in this plan has a pattern I would question. ") + "I look for sudden follower jumps, lost views and unusual views per follower. I can't prove that an audience is real, so ask for their own audience report before paying.");
@@ -446,7 +474,10 @@ async function guess(text) {
   if (!m) return say("My extra sentence reader isn't available, so I can only follow simpler wording. " + HELP);
   const [first] = m.list, [kind, act] = m.acts[first.name];
   if (first.name === "other") return say(HELP);
-  if (first.name === "approve" && first.p >= 0.35) return say("Say \"approve\" when you are happy with the plan. Then get real quotes and check any flagged creators. I don't contact or pay anyone.");
+  if (first.name === "approve" && first.p >= 0.35) {
+    const odd = plan.chosen.filter(a => a.c.check.length).map(a => `Creator ${a.c.id}`);
+    return say(`Say "approve" when you are happy with the plan. Then get real quotes${odd.length ? ` and check ${and(odd)}` : ""}. I don't contact or pay anyone.`);
+  }
   if (kind === "?" && first.p >= 0.35) { say(`I took that as "${act}"`); return reply(act, true); }
   const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
   say("I'm not sure what you meant. Is it one of these?");
@@ -478,6 +509,17 @@ async function begin(text) {
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
   draw(); scrollTo(0, 0); focusHeadline();
 }
+// Bring back the saved plan. If it can't be read or planned, the start page stays.
+loaded.then(() => {
+  const s = load(storage());
+  if (!s || plan) return;
+  try { history = s.history.map(b => makePlan(data, b)); plan = makePlan(data, s.brief); }
+  catch { history = []; plan = undefined; return forget(storage()); }
+  approved = s.approved === true && s.signature === signature(plan) && plan.chosen.length > 0;
+  $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
+  draw(s.approved && !approved ? "Your saved plan has changed since you approved it, so please approve it again." : "This is your saved plan, as you left it.");
+  focusHeadline();
+}, () => {});
 $("#goal-form").addEventListener("submit", e => { e.preventDefault();
   if ($("#goal").value.trim()) return begin($("#goal").value);
   fail(pending ? "Type your answer first." : "Type what you are launching and your budget, for example: a sunscreen for college students, ₹10 lakh.");

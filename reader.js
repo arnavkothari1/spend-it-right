@@ -383,6 +383,7 @@ function understood(text, brief, order) {
   if (/^(no,? |please )?(undo|go back|revert|previous version)/.test(t)) return { ask: "undo" };
   if (/^(ok(ay)?|thanks?( you)?|great|nice|cool|fine|got it)[.! ]*$/.test(t)) return { ask: "thanks" };
   if (!ids.length && /too expensive|too much money|costs? too much|cheaper/.test(t) && !money(text)) return { ask: "expensive" };
+  if (!ids.length && !money(t) && /\bshould (i|we) (just )?(wait|hold (off|back)|do (this|it)|go ahead|go for it|approve)\b|^(so |and |but )?is (this|it|that) (really )?(a )?(good|bad|smart|wise|sensible) (idea|plan|deal|move)\b|\bor wait\b|\bworth it\b|\bshould i (do|approve|go)\b/.test(t)) return { ask: "wait" };
   if (/^why (these|them|this plan)|worth it|should i (do|approve|go)|good (plan|deal)|not convinced|convince me|don't believe|why should i/.test(t)) return { ask: "case" };
   if (/(women|woman|female|male|men|girls?|boys?) (creators?|influencers?)|how old|age (group|and)|gender|demographic|^(only|just|more|no|fewer) (women|men|girls|boys|females?|males?)\b/.test(t)) return { ask: "unknown" };
   if (/^(start (again|over|afresh)|restart|new (goal|plan|campaign))/.test(t)) return { ask: "restart" };

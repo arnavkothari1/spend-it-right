@@ -291,3 +291,54 @@ export function whyNot(data, plan, id) {
   text += gone.length ? ` Adding them would push out Creator ${gone.join(", ")} and give ${cost}.` : ` Adding them would give ${cost}.`;
   return { text, offer: id, alt };
 }
+
+const ids = xs => xs.map(a => "Creator " + a.c.id).join(", ");
+const flagged = p => p.chosen.filter(a => a.c.check.length);
+
+// A smaller first step, for someone not ready to commit the whole sum.
+export function firstRound(data, p) {
+  const budget = Math.round(p.brief.budget * 0.3 / STEP) * STEP;
+  if (budget < 100000 || p.brief.must.length) return null;
+  const first = makePlan(data, { ...p.brief, budget });
+  return first.chosen.length && first.spent < p.spent ? first : null;
+}
+
+// "Is this a good idea, or should I wait?"
+export function verdict(p, first) {
+  if (!p.chosen.length) return ["I would wait. No creator in my data fits these limits."];
+  const out = [`The downside: about one time in ten I would expect the whole plan to bring under ${count(p.total.lo)} views for ${rupees(p.spent)}, against about ${count(p.total.mid)} expected.`];
+  if (first) out.push(`There is a smaller step: ${rupees(first.spent)} with ${first.chosen.length} creator${first.chosen.length === 1 ? "" : "s"}, for about ${count(first.total.mid)} views, or under ${count(first.total.lo)} one time in ten.`,
+    "My recommendation: take that first round instead of waiting or committing it all. Decide on the rest after three months, which is when my forecast counts the views.");
+  else out.push(`My recommendation: get real quotes first. Go ahead if ${count(p.total.lo)} views would still be acceptable for the money. If not, wait or cut the budget.`);
+  const odd = flagged(first || p);
+  if (odd.length) out.push(`Check ${ids(odd)} before paying: their numbers look unusual.`);
+  return out;
+}
+
+// "Why this creator?", and what their range means.
+export function explain(p, a, data) {
+  const fit = p.brief.topics[a.topic], rate = x => x.cost / (x.views * x.posts);
+  const out = [`${a.insisted ? "You asked for this creator. " : ""}Creator ${a.c.id} is here to reach your buyers through ${NAMES[a.topic]}, which I judged a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal. About ${Math.round(a.share * 100)}% of their recent posts are about it.`];
+  if (a.reach < 1) out.push("Their titles suggest an audience outside your market, which counted against them.");
+  else if (p.brief.languages.length) out.push("They post in a language you asked for.");
+  else if (p.brief.market === "india") out.push("Their titles suggest an Indian audience, which is a guess.");
+  const others = p.chosen.filter(x => x.c.id !== a.c.id).map(rate).sort((x, y) => x - y);
+  out.push(`At a simulated ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, they cost ${each(rate(a))} for each likely view.` +
+    (others.length ? ` The other picks run from ${each(others[0])} to ${each(others.at(-1))}, and ${others.filter(x => x < rate(a)).length} of the ${others.length} are cheaper per view.` : ""));
+  const times = 10 ** a.width, usual = data.test.typical_range_times;
+  out.push(`The range, ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post, is where I expect a post to land eight times in ten, with ${count(a.views)} in the middle.`,
+    `The top is ${+times.toPrecision(2)} times the bottom, ${times > usual * 1.2 ? "wider than" : times < usual * 0.8 ? "narrower than" : "close to"} the ${Math.round(usual)} times that was typical in my tests. It is wide because posts differ a lot in views and I can't tell beforehand which will do well. I have ${a.c.n <= 6 ? "only " : ""}${a.c.n} earlier posts of theirs to go on.`);
+  if (a.trend === "cooling") out.push("Their topic has been cooling, so I kept this to one post.");
+  if (a.c.check.length) out.push(`Check before paying: ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
+  return out.join(" ");
+}
+
+// What to do after approving, from the creators actually in the plan.
+export function nextSteps(p) {
+  const out = [`Get real quotes. My prices are simulated: ${p.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}`).join(", ")}.`];
+  for (const a of flagged(p)) out.push(`Before paying Creator ${a.c.id}, check why ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
+  out.push("Ask each creator for their own audience report, and give each their own link or code.");
+  const twice = p.chosen.filter(a => a.posts > 1);
+  if (twice.length) out.push(`For ${ids(twice)}, agree one post first and decide on the second after two weeks.`);
+  return out;
+}

@@ -38,6 +38,7 @@ details li a{display:inline-block;min-width:24px;min-height:24px}
 .range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--ring)}
 .check{color:var(--bad)}ul{padding-left:1.15rem;margin:.4rem 0;max-width:65ch}li{margin:.35rem 0}
 .act{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem;align-items:center}.quiet{background:none;border:1px solid var(--line);color:var(--ink)}
+.confirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.8rem}.confirm p{flex-basis:100%;margin:0}
 .done{background:color-mix(in srgb,var(--main) 12%,transparent);padding:1rem 1.2rem;border-radius:8px;margin-top:2rem}
 #reply-form{position:sticky;bottom:0;background:var(--ground);border-top:1px solid var(--line);padding:10px max(20px,calc(50% - 390px)) 14px}
 #reply-form .row{display:flex;gap:.6rem}#talk{max-height:24vh;overflow:auto}#talk p{margin:.2rem 0 .7rem}#talk .me{color:var(--soft)}
