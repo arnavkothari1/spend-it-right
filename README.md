@@ -4,6 +4,9 @@ A manager types a goal and a budget. The planner answers with a one-page plan: w
 creators to pay, how much, what to expect, what was given up and what would prove it wrong.
 The manager pushes back in plain words and approves.
 
+The planner keeps your goal, changes and approval in your browser's local storage so a reload does not lose
+them. Start over erases them. Nothing you type is sent anywhere.
+
 Names are removed and creators are numbered,
 but someone with the source data could match the figures back to channels.
 
