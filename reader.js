@@ -124,6 +124,13 @@ export function answer(pending, text) {
   return b;
 }
 
+// A whole reply of yes or no to a pending suggestion. "okay but cut the budget" is neither.
+export function yesNo(text) {
+  const t = text.trim();
+  if (/^((yes|ok|okay|sure|please|do it|go ahead|go|add them|add her|add him|change it)[\s,.!]*)+$/i.test(t)) return "yes";
+  return /^no(pe)?([\s,.!]+(no|thanks|thank you|keep (the|this) plan))*[\s.!]*$/i.test(t) ? "no" : null;
+}
+
 // One question at most, and only when the answer would change the plan. `min` is the smallest budget that gets a plan.
 export function question(b, min = 10000) {
   if (!b.understood) return { need: "goal", text: "I can't place that product yet. What do its buyers like to watch, for example food, home and DIY, sports or tech?" };
