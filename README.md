@@ -37,6 +37,10 @@ Python 3.11 or later, and Node 18 or later for the app's tests. Run these in ord
     python pipeline/bundle.py       # writes preview.html
     node --test tests/*.test.mjs
 
+On 1 January 2027 we ran these steps from a fresh copy of this repository, and every results file and
+creator figure came out the same. We reused downloads we already had, and did not repeat `llm_guess.py`,
+`replies/train.py` or the second dataset. After the downloads, the steps we ran took about nine minutes.
+
 For the second dataset, put `videos.pkl` from
 [Zenodo record 14602718](https://zenodo.org/records/14602718) in `data/`, then run
 `pipeline/check2024/rolling2024.py` and `pipeline/check2024/score_2024.py`.

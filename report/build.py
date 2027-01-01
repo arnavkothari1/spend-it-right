@@ -58,11 +58,12 @@ inside = [plan[s]["total_inside_80"] for s in plan]
 PAGE = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Spend It Right</title><style>
 @page{{size:A4;margin:17mm 18mm}}body{{font:10.4pt/1.47 Inter,sans-serif;color:#13242b;margin:0}}
 h1{{font:400 25pt/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0 0 4pt}}h2{{font:400 15pt/1.25 Georgia,"Noto Serif","DejaVu Serif",serif;margin:15pt 0 4pt;break-after:avoid}}
-p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}
+p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}a{{color:#0b5d6b}}
 table{{border-collapse:collapse;width:100%;margin:7pt 0;font-size:9.4pt;break-inside:avoid}}th,td{{text-align:left;padding:3.5pt 6pt 3.5pt 0;border-bottom:1px solid #cfd9dd;vertical-align:top}}th{{font-weight:600}}
 figure{{margin:8pt 0;break-inside:avoid}}figcaption{{font-size:9.2pt;color:#51646c;margin-top:3pt}}svg{{width:100%;display:block}}svg text{{font:12px Inter;fill:#13242b}}svg text{{paint-order:stroke;stroke:#fff;stroke-width:4px}}svg .s{{fill:#51646c}}svg .b{{font-weight:600}}
-img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
+img{{width:53%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}}.box{{border-left:3px solid #f2b134;padding:1pt 0 1pt 10pt;margin:8pt 0;break-inside:avoid}}</style>
 <h1>Spend It Right</h1><p class="lead">A planner that turns a brand's goal and budget into a creator plan a manager can question, change and approve.</p>
+<p><a href="https://arnavkothari1.github.io/spend-it-right/">Try the planner</a>: arnavkothari1.github.io/spend-it-right<br><a href="https://github.com/arnavkothari1/spend-it-right">Code and steps to reproduce</a>: github.com/arnavkothari1/spend-it-right</p>
 
 <h2>What we found</h2><ul>
 <li><b>The trained model forecasts better than the obvious guess.</b> We froze the model, wrote the test down, then ran it once. On {A["creators"]:,} creators it had never met, its error was {pct(A["error_cut"])} lower than assuming each creator repeats their recent average. On a later month it was also {pct(M["error_cut"])} lower.</li>
@@ -73,14 +74,17 @@ img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <h2>What the manager sees</h2>
 <p>The manager writes a goal in their own words. The planner asks a question only when the answer would change the plan, such as a missing budget. It replies with one page: whom to pay, how much, the likely range of views, what was given up and what would prove it wrong.</p>
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Creators are numbered, never named. Prices are simulated.</figcaption></figure>
-<p>The manager then pushes back in plain words: "Why not this creator?", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?", "What if the first one flops?" The planner answers from its own figures. One message can hold several requests, in English or simple Hinglish, and the planner names any part it did not act on. For a target, it gives the chance of reaching it and the budget that would make it an even bet. When the data cannot answer, as with sales or viewers' gender, it says so. Rules read most replies. When they fail, a small language model in the browser suggests what the manager may have meant, but it never sets a figure.</p>
+<p style="break-after:avoid">The manager then pushes back in plain words. These are the planner's own replies to that plan, in order:</p>
+<table><tr><th style="width:30%">The manager says<th>The planner answers</tr>TALK</table>
+<p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so.</p>
+<p><b>How it understands.</b> Rules read most replies. When they fail, a small language model in the browser suggests what the manager may have meant. We chose this over a large chat model because it needs no key or server, answers at once, and cannot make up a figure. The cost is that it understands fewer ways of saying things.</p>
 
 <h2>Three agents, one answer</h2>
 <table><tr><th>Agent<th>What it works out<th>How it shapes the plan</tr>
 <tr><td>Influencer Intel<td>Our trained model. Forecasts a creator's next post on a topic, with an 80% range<td>Sets each creator's value, so the plan changes when a forecast changes</tr>
-<tr><td>Trend Scout<td>Whether a topic is growing, steady or cooling against its creators' usual views<td>A cooling topic gets one post, not two</tr>
-<tr><td>Campaign Auditor<td>Sudden follower jumps, lost views, and unusual views per follower<td>A flag lowers the creator's value, allows one post, and caps them at 10% of the budget</tr></table>
-<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. It also shows what each agent changed. A flag is a reason to check, not an accusation. Every figure comes from the data, the model or a stated assumption. No language model writes the plan, so none can invent a number.</p>
+<tr><td>Trend Scout<td>Whether a topic is growing, steady or cooling against its creators' usual views<td>Adds to the forecast only the share of a rise or fall that usually lasts. A cooling topic gets one post, not two</tr>
+<tr><td>Campaign Auditor<td>Whether the numbers look unusual (sudden follower jumps, lost views, odd views per follower), and whether recent posts suit the brand<td>A flag lowers the creator's value, allows one post, and caps them at 10% of the budget. A loose match lowers their value, and topics to avoid rule them out</tr></table>
+<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. The page also shows what each agent changed. A flag is a reason to check, not an accusation. Every figure comes from the data, the model or a stated assumption. No language model writes the plan, so none can invent a number.</p>
 
 <h2>Data</h2>
 <table><tr><th>Dataset<th>Used for<th>Timing</tr>
@@ -95,7 +99,7 @@ img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <p>A few posts go very big, and a budget buys the total. So the planner values creators by expected views, not typical views.</p>
 
 <h2>Test results</h2>
-<p><b>Later posts.</b> Trained on {ev["train_rows"]:,} posts from January to July 2019, then frozen. Both tests, and what would count as success, were committed to the repository before we saw any result. Error is the average miss in log10 views, so 0.30 means being out by a factor of two.</p>
+<p><b>Later posts.</b> Trained on {ev["train_rows"]:,} posts from January to July 2019, then frozen. Both tests, and what would count as success, were <a href="https://github.com/arnavkothari1/spend-it-right/commit/c6050ac">committed to the repository</a> before we saw any result. Error is the average miss in log10 views, so 0.30 means being out by a factor of two.</p>
 <table><tr><th>Creators<th>Number<th>Our error<th>Own average<th>Reduction<th>Inside 80% range</tr>
 {group(A, "<b>Final:</b> never met before, first August post")}{group(M, "<b>Final:</b> known creators, first September post")}{group(final["new_month"]["indian_audience"], "&nbsp;&nbsp;of which, titles suggest an Indian audience")}{group(ev["all"], "Development: known creators, first August post")}</table>
 <p>On new creators the gain is {A["gain"]:.3f}, with a 95% interval of {A["gain_95"][0]:.3f} to {A["gain_95"][1]:.3f}. The ranges are wide: the top is typically {math.floor(A["typical_range_times"] + 0.5)} times the bottom. Views are hard to predict, and the plan says so.</p>
@@ -104,7 +108,7 @@ img{{width:62%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <figure>{plans_chart()}<figcaption>Views from our plans divided by views from other plans. Dots are typical results and lines are 95% intervals, on a doubling scale. Right of 1× is better for us.</figcaption></figure>
 <p>Our plans clearly beat the most-followed creators when prices depend on followers, alone or in part. When prices follow recent views, the lead is too small to be sure of. Against own averages, the lead is clear only when prices follow views, and it comes from allowing for big hits: once the own-average plan does the same, the two tie. So <b>the model has been shown to improve forecasts, but not spending beyond that simpler plan.</b> A plan's total landed inside its 80% range in {pct(min(inside))} to {pct(max(inside))} of trials.</p>
 <p><b>A second dataset.</b> On {old["creators"]} creators from 2024, with only the features both datasets share, the error was {old["model_mae"]:.3f} against {old["own_average_mae"]:.3f} for own average. That gain is too small to tell from chance. {pct(old["inside_80"])} of results landed inside the 80% range.</p>
-<p><b>The other two agents.</b> Only about {pct(trend["share_kept"])} of a topic's rise is left four weeks later (95% interval {pct(trend["share_kept_95"][0])} to {pct(trend["share_kept_95"][1])}), which is why trends only limit second posts. Creators with an auditor flag are harder to predict (error {audit["any"]["error"]:.3f} against {audit["none"]["error"]:.3f}), which supports staking less on them.</p>
+<p><b>The other two agents.</b> Only about {pct(trend["share_kept"])} of a topic's rise is left four weeks later (95% interval {pct(trend["share_kept_95"][0])} to {pct(trend["share_kept_95"][1])}), so the planner counts on only that share. In past months, it called the direction of the next four weeks correctly {pct(trend["same_direction"])} of the time. Creators with an auditor flag are harder to predict (error {audit["any"]["error"]:.3f} against {audit["none"]["error"]:.3f}), which supports staking less on them.</p>
 
 <h2>Limits</h2><ul>
 <li><b>The final test is from the same source and the same year.</b> The new creators are mostly not Indian, because we already had every channel with Indian titles. September covers those. The language-model comparison used development data.</li>
@@ -137,7 +141,15 @@ def main():
             m, second = g.locator("#memo").bounding_box(), g.locator(".pick").nth(1).bounding_box()
             g.screenshot(path=www / "shot.png", full_page=True,
                          clip={"x": m["x"], "y": m["y"], "width": m["width"], "height": second["y"] - m["y"]})
-            (www / "index.html").write_text(PAGE)
+            g.add_style_tag(content="form,#talk{visibility:visible!important}")
+            talk = ""
+            for said in ("Why not this creator?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
+                g.fill("#reply", said)
+                g.keyboard.press("Enter")
+                g.wait_for_timeout(300)
+                answer = g.locator(".changed").inner_text() if said.startswith("Cut") else g.locator("#talk p").last.inner_text()
+                talk += "" if said == "no" else f"<tr><td>{said}<td>{answer}</tr>"
+            (www / "index.html").write_text(PAGE.replace("TALK", talk))
             g.goto("http://localhost:8124/")
             g.pdf(path=HERE / "report.pdf", prefer_css_page_size=True, print_background=True)
     finally:

@@ -83,7 +83,7 @@ On 836 creators from late 2024, using only the features both datasets share, the
 
 ## Trend Scout and Campaign Auditor
 - About 27% of a topic's rise is left four weeks later (95% interval 9% to 41%). That is weak,
-  so trends only limit second posts.
+  so the forecast counts on only that share, and a cooling topic gets one post, not two.
 - Creators with an auditor flag are harder to predict: error 0.41 against 0.366. The flags do not
   prove anything improper.
 
