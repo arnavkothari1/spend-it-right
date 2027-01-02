@@ -56,7 +56,7 @@ function assumptions(p) {
   const main = [...new Set([...top, ...p.chosen.map(a => a.topic)])].filter(k => k !== "any");
   const s = [`I looked for creators who post about ${names(main)}`];
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
-  if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
+  if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(titled).join(" and ")}`);
   else if (b.market === "india") s.push("favoured creators whose titles suggest an Indian audience");
   if (b.maxPay) s.push(`paid nobody more than ${rupees(b.maxPay)}${b.must.length ? " unless you asked for them by name" : ""}`);
   const out = [s.join(", ").replace(/, ([^,]*)$/, ", and $1") + "."];
@@ -518,7 +518,7 @@ function act(r, text) {
   if (r.ask === "dollars") return say(`The budget must be in rupees; I don't convert currencies. It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}".`);
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
   if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits}`);
-  if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
+  if (r.ask === "languages") return say(`${r.names.map(titled).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
   if (r.ask === "total") return say(`In total, ${sure(plan.total)}. About one time in ten it should pass ${count(plan.total.hi)}. ${hits}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
@@ -533,7 +533,7 @@ function act(r, text) {
   if (r.ask === "trend") {
     const keep = Math.round(data.trend_kept * 100), word = k => data.trends[k]?.[0] || "not measured";
     const list = r.topic ? [r.topic] : [...new Set(plan.chosen.map(a => a.topic))];
-    return say(`${list.map(k => `${NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
+    return say(`${list.map(k => `${titled(NAMES[k])}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
   }
   if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); $("#startover")?.click(); return $("#memo .confirm")?.scrollIntoView({ block: "start" }); }
   if (r.ask === "wait") {
@@ -558,7 +558,7 @@ function act(r, text) {
     if (!a) return reply(`Why not creator ${r.id}?`);
     return say(a.posts === 2 ? `Creator ${r.id} already has two posts. I count a second post as worth three quarters of the first, so a third would buy less than another creator does.`
       : a.insisted ? `You asked for Creator ${r.id}, and creators added that way get one post.${a.doubtful ? ` Be careful: ${doubts(a)[0]}.` : a.trend === "cooling" ? " Be careful: their topic is cooling." : ""}`
-      : a.doubtful ? `I would not. ${doubts(a)[0][0].toUpperCase() + doubts(a)[0].slice(1)}, so I kept Creator ${r.id} to one test post.`
+      : a.doubtful ? `I would not. ${titled(doubts(a)[0])}, so I kept Creator ${r.id} to one test post.`
       : a.trend === "cooling" ? `I would wait. Their topic is cooling, so see how the first post does before paying for another.`
       : `A second post would cost about ${rupees(Math.round(a.c.price * 0.9 / 5000) * 5000)}, and I found better uses for that money among the others.`);
   }
@@ -650,7 +650,7 @@ async function suggest(goal) {
   const m = await meaning("products", goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
   if (pending?.goal !== goal) return;
   if (!m) return fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
-  $("#hints").replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
+  $("#hints").replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: titled(NAMES[x.name]), onclick: () => begin(NAMES[x.name]) })));
 }
 // Bring back the saved plan. If it can't be read or planned, the start page stays.
 loaded.then(() => {
