@@ -76,7 +76,7 @@ img{{width:48%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <figure><img src="http://localhost:8124/shot.png" alt="The plan page for a sunscreen brand"><figcaption>The top of a plan for "We want to promote our new sunscreen to college students", with ₹10,00,000. Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Prices are simulated.</figcaption></figure>
 <p style="break-after:avoid">The manager then pushes back in plain words. These are the planner's own replies to that plan, in order:</p>
 <table><tr><th style="width:30%">The manager says<th>The planner answers</tr>TALK</table>
-<p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so. Asked why a creator was picked, it answers from that creator's own figures, including why their range is wide. The goal, changes and approval are saved in the manager's browser, so a reload keeps them until they start over. Approving sends and pays nothing; it lists the next steps.</p>
+<p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so. Asked why a creator was picked, it answers from that creator's own figures: why they were chosen and what they cost beside the other picks. The goal, changes and approval are saved in the manager's browser, so a reload keeps them until they start over. Approving sends and pays nothing; it lists the next steps.</p>
 <p><b>How it understands, and why there is no chat model.</b> The brief asks for a language model for understanding, reasoning and conversation. We use one for understanding only, and a small one. Rules, in English and simple Hinglish, read each message first. When they cannot place it, a sentence model in the browser (bge-small, about 50 MB) turns it into numbers, and a classifier we trained picks the likeliest meanings. The planner answers a question it is sure of and otherwise offers choices. For a product it cannot place, it suggests topics. This model writes no text, sets no figure and never changes the plan by itself.</p>
 <p>Code we wrote does the reasoning and holds the conversation. It weighs the three agents, splits the budget, asks for what is missing and fills written sentences with the plan's figures. A large chat model would likely have followed more ways of saying things and replied more naturally. It would also have needed a server and key, receiving the manager's words, or a far larger download. Its replies would likely be slower, and it could state a figure that came from nowhere, so every number would need checking. Since money is approved on these figures, we accepted the narrower understanding, and count its mistakes under Limits. We did use one outside the app: {lm["language_model_name"].split("/")[1]} guessed views as a comparison for our model, and wrote the replies we tested the planner on.</p>
 
@@ -141,18 +141,18 @@ def main():
                 g.keyboard.press("Enter")
                 g.wait_for_timeout(300)
             g.wait_for_selector(".pick")
-            g.add_style_tag(content="form,.chips,#talk,#dock{visibility:hidden}")
+            g.add_style_tag(content="#reply-form{visibility:hidden}")
             g.evaluate("document.activeElement.blur()")  # no focus outline in the picture
             m, second = g.locator("#memo").bounding_box(), g.locator(".pick").nth(1).bounding_box()
             g.screenshot(path=www / "shot.png", full_page=True,
-                         clip={"x": m["x"], "y": m["y"], "width": m["width"], "height": second["y"] - m["y"]})
-            g.add_style_tag(content="form,#talk{visibility:visible!important}")
+                         clip={"x": m["x"] - 16, "y": m["y"], "width": m["width"] + 32, "height": second["y"] - m["y"]})  # rows reach 12px past the column
+            g.add_style_tag(content="#reply-form{visibility:visible!important}")
             talk = ""
             for said in ("Why not this creator?", "no", "Should I wait?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
                 g.fill("#reply", said)
                 g.keyboard.press("Enter")
                 g.wait_for_timeout(300)
-                answer = g.locator(".changed").inner_text() if said.startswith("Cut") else g.locator("#talk p").last.inner_text()
+                answer = " ".join(g.locator(".changed p").all_text_contents()) if said.startswith("Cut") else g.locator("#talk p").last.inner_text()
                 talk += "" if said == "no" else f"<tr><td>{said}<td>{answer}</tr>"
             (www / "index.html").write_text(PAGE.replace("TALK", talk))
             g.goto("http://localhost:8124/")

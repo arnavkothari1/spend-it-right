@@ -40,7 +40,7 @@ def main():
         app = g.frame_locator("iframe")
         win = g.frames[1]
         win.wait_for_selector("#goal")
-        win.add_style_tag(content="html{scroll-behavior:auto!important;zoom:1.25}")
+        win.add_style_tag(content="html{scroll-behavior:auto!important;zoom:1.25}#start{padding-top:3vh}")
 
         def hold(seconds):
             nonlocal frames
@@ -85,7 +85,9 @@ def main():
                 hold(1 / FPS)
 
         def tag(selector, text, name):
-            win.evaluate("([s,t,n])=>{const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));e.id=n}", [selector, text, name])
+            # The target may sit inside a closed disclosure, where there is nothing to scroll to.
+            win.evaluate("([s,t,n])=>{const e=[...document.querySelectorAll(s)].find(e=>e.textContent.includes(t));e.id=n;"
+                         "for(let d=e.closest('details');d;d=d.parentElement.closest('details'))d.open=true}", [selector, text, name])
 
         card("Spend It Right", ["A brand manager has ₹10 lakh, a new sunscreen and a vague goal.", "Which creators should they pay?"], 6,
              "A brand manager has ten lakh rupees, a new sunscreen, and a vague goal. Which creators should they pay?")
@@ -99,7 +101,7 @@ def main():
         win.evaluate("scrollTo(0,0)")
         say("One answer: whom to back, what it costs and the likely range of views.")
         hold(8)
-        say("Each forecast comes from a model we trained. The bar shows how unsure it is.")
+        say("Each forecast comes from a model we trained. The likely range shows how unsure it is.")
         scroll(".pick")
         hold(5)
         tag("#memo h2", "each agent changed", "v1")
@@ -109,7 +111,9 @@ def main():
         hold(8)
         say("It says what would prove it wrong, and offers a smaller first round.")
         scroll("#v2")
-        hold(7)
+        hold(4)
+        scroll(".first", 1, 200)  # or the reply bar covers the offer
+        hold(2)
         say("The manager knows a famous name, and asks why it is missing.")
         write("#reply", "Why not this creator?")
         say("It explains the choice, and what changing it would cost.")
