@@ -2,7 +2,7 @@
 // answer. It can't set a figure: its changes are re-read by the page's own rules, and an answer with a number or
 // creator that is not in the plan or the message is thrown away.
 import { NAMES } from "./engine.js";
-export const HOME = "";      // the worker's address; empty means the planner runs without the chat model
+export const HOME = "https://spend-it-right.kothariarnav00.workers.dev/";      // the worker's address; empty means the planner runs without the chat model
 
 const UNIT = { crores: "crore", cr: "crore", lakhs: "lakh", lacs: "lakh", lac: "lakh", l: "lakh", percent: "%" };
 const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -19,14 +19,21 @@ export function grounded(said, ...sources) {
   return figures(said).every(f => known.has(f) || / (crore|lakh|k|thousand|million)$/.test(f) && known.has(rupees(f)));
 }
 
+// Offers to do what the page cannot, or claims about results that cannot exist yet.
+const OFFERS = /^(?:sure|got it|will)\b|\b(?:I|we)(?:'ll| will| can) (?:also )?(?:add|include|draft|note|set (?:up|a)|shift|track|review|write|schedule|prepare|create)\b|\b(?:were|was) observed\b|\badjust the channel mix\b|\blet me\b|\bwere (?:actually )?seen\b|\bwe could (?:consider )?add(?:ing)? creators on\b/i;
 const PROMISES = /\b(?:I|we)(?:'ve| have|'ll| will| just)? (?:now )?(?:changed|cut|dropped|removed|added|raised|updated|adjusted|approved|sent|paid|contacted|swapped|replaced|change|drop|remove|add|update|send|pay|contact|approve)\b/i;
 // What may be used from a reply: commands whose figures come from the manager, and an answer whose figures come from the plan.
 export function checked(got, text, facts, talk = []) {
   const said = talk.map(x => x.text).join("\n");
   const commands = (Array.isArray(got?.commands) ? got.commands : []).filter(c => typeof c === "string" && c.length < 90).slice(0, 6);
-  if (commands.some(c => !grounded(c, text, said, facts))) return null;
+  // "Half" may be written as 50%. A creator number the manager typed must be the one acted on, not a look-alike.
+  const half = /\b(?:half|aadha)\b/i.test(text) ? "50%" : "";
+  if (commands.some(c => !grounded(c, text, said, facts, half))) return null;
+  const typed = [...text.matchAll(/(?<!(?:₹|\brs\.?)\s?|[\d,.])\d{4}(?![,.]?\d|\s*(?:rupees|rs\b))/gi)].map(m => m[0]);
+  const acted = commands.map(c => c.match(/^(?:drop|add|keep|replace|why not|what if) creator (\d{4})/i)?.[1]).filter(Boolean);
+  if (typed.length && acted.length && !acted.some(id => typed.includes(id))) return null;
   const answer = typeof got?.say === "string" ? got.say.trim().slice(0, 700) : "";
-  const say = answer && grounded(answer, facts, text) && !PROMISES.test(answer) ? answer : "";
+  const say = answer && grounded(answer, facts, text) && !PROMISES.test(answer) && !OFFERS.test(answer) ? answer : "";
   return commands.length || say ? { asking: got.asking === true, commands, say } : null;
 }
 
