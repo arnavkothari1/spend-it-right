@@ -2,6 +2,7 @@ import { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, e
 import { meaning, wake } from "./understand.js";
 import { answer, readReply, question, yesNo } from "./reader.js";
 import { save, load, forget } from "./saved.js";
+import { HOME, ask as askModel, checked, figures, goalFrom } from "./colleague.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -22,7 +23,7 @@ const storage = () => { try { return localStorage; } catch { return null; } };
 const signature = p => p.chosen.map(a => `${a.c.id}:${a.cost}`).join();
 function keep() {
   const ok = save(storage(), { brief: plan.brief, history: history.slice(-20).map(p => p.brief), approved, signature: signature(plan) });
-  $("#kept").textContent = ok ? "Your goal, your changes and any approval are saved in this browser only, until you start over. Nothing you type is sent anywhere."
+  $("#kept").textContent = ok ? "Your goal, your changes and any approval are saved in this browser only, until you start over. " + (HOME ? "What you type is sent to a chat model on Cloudflare to be read and answered. We don't store it." : "Nothing you type is sent anywhere.")
     : "This browser would not let me save your plan, so a reload will lose it.";
 }
 
@@ -354,6 +355,47 @@ function reply(text, quiet) {
   act(r, text);
 }
 
+// Everything the chat model may draw on: the plan in the page's own words and figures.
+function facts() {
+  const p = plan, b = p.brief;
+  return [`Goal: ${b.goal}`, `Budget: ${rupees(b.budget)}. Spent: ${rupees(p.spent)}. Left: ${rupees(p.left)}. Creators in the plan: ${p.chosen.length}.`,
+    `The whole plan: ${sure(p.total)}. Eight times in ten it lands between ${count(p.total.lo)} and ${count(p.total.hi)} views, three months after each post.`,
+    assumptions(b), ...p.chosen.map(a => `Creator ${a.c.id}: paid ${rupees(a.cost)} for ${plural(a.posts, "post")}, ${count(a.c.followers)} followers, ${langName[a.c.lang] || a.c.lang}. ${why(a, data)} Likely range ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post. ${a.c.check.length ? "Check before paying: " : doubts(a).length ? "Less sure: " : ""}${doubts(a).join("; ")}`),
+    ...(p.chosen.length ? [...agents(p).map(([n, w]) => `${n}: ${w}`), ...gaveUp(p), ...wrong(p)] : []), ...cautions(p),
+    "All prices are simulated. Nobody has been contacted or paid. Creators are real YouTube channels shown by number only.",
+    "Not in the data: sales, gender, age, location, likes, comments, watch time, what a creator charges, other platforms, content or scripts."].join("\n");
+}
+
+const talked = [];
+let turn = 0;
+// A typed message. The chat model reads it; the rules carry it out, and read it themselves if the model can't be used.
+async function hear(text) {
+  if (!text.trim()) return;
+  const exact = readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), simple = (offer || idea) && yesNo(text) || exact.approve || ["undo", "restart", "approvelater"].includes(exact.ask);
+  if (!HOME || simple) { turn++; return reply(text); }
+  say(text, true);
+  const mine = ++turn, seen = plan, known = facts(), slow = setTimeout(() => { $("#busy").textContent = "Thinking it over…"; }, 500);
+  const got = checked(await askModel({ kind: "reply", text, facts: known, talk: talked }), text, known, talked.filter(x => x.me));
+  clearTimeout(slow);
+  if (mine === turn) $("#busy").textContent = "";
+  // A newer message or a changed plan makes this answer out of date.
+  if (mine !== turn || seen !== plan) return;
+  talked.push({ me: true, text });
+  const order = plan.chosen.map(a => a.c.id), read = got?.commands.map(c => readReply(c, plan.brief, order)) || [];
+  if (!got || read.some(r => r.unclear || r.missed || r.approve)) return reply(text, true);
+  offer = idea = null; chips();
+  const changes = got.commands.filter((_, i) => read[i].brief), sums = read.filter(r => r.ask);
+  if (changes.length) {
+    const r = readReply(changes.join(". "), plan.brief, order);
+    if (!r.brief) return reply(text, true);
+    act({ brief: r.brief, note: r.note, ...(got.asking || r.ask === "whatif" ? { ask: "whatif" } : {}) }, text);
+  }
+  sums.forEach(r => act(r, text));
+  // After a change, figures in the answer would describe the old plan.
+  if (got.say && (!changes.length || !figures(got.say.replace(/creators? \d{4}/gi, "")).length)) { say(got.say); talked.push({ text: got.say }); }
+  else if (!changes.length && !sums.length) return reply(text, true);
+}
+
 function act(r, text) {
   // Several things in one message: make the changes, answer each question, then admit what was left out.
   if (r.asks || r.missed) {
@@ -546,11 +588,20 @@ async function begin(text) {
   fail(""); invalid(false);
   begun = true; // a goal typed while creators.json loads wins over the saved plan
   try { await loaded; } catch { return noData(); }
-  const b = answer(pending, text);
+  let b = answer(pending, text), hint = null;
+  // A product the rules don't know: the chat model names the topics its buyers watch. The budget is always read by the rules.
+  if (HOME && !b.understood) {
+    $("#ask").textContent = "One moment, I'm working out who would buy that."; $("#ask").hidden = false;
+    const got = pending?.hint || goalFrom(await askModel({ kind: "goal", text: b.goal }));
+    hint = got;
+    if (plan) return;
+    $("#ask").hidden = true;
+    if (got) b = { ...b, topics: { ...b.topics, ...got.topics }, avoid: [...new Set([...b.avoid, ...got.avoid])], understood: true };
+  }
   const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
   hints.replaceChildren();
   if (q) {
-    pending = { goal: b.goal, need: q.need };
+    pending = { goal: b.goal, need: q.need, hint };
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
     if (q.need === "goal") {
       const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
@@ -582,7 +633,7 @@ $("#goal-form").addEventListener("submit", e => { e.preventDefault();
 $("#goal").addEventListener("input", () => { if ($("#goal").ariaInvalid && $("#goal").value.trim()) { fail(""); invalid(false); } });
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
-$("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
+$("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; hear(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
 if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500), () => {});
 // Keyboard focus must not end up behind the pinned reply bar.

@@ -176,6 +176,7 @@ const ASKING = /^(why|how|who|what|which|when|where|(isn|aren|can|couldn|shouldn
 // Returns nothing when the words are not negated, or when the ordinary rules read them correctly.
 function refused(t, brief, order, ids, said) {
   const no = { ask: "declined", said };
+  if (/\b(don't|do not|no need to) bother\b/.test(t)) return no;
   if (/\b(drop|remove|cut|exclude|skip|lose|get rid of)\b.*\b(every(one|body|thing)|all|anyone)\b.*\b(except|but|apart from|other than|besides)\b/.test(t)) return no;
   const verb = !ASKING.test(t) && t.match(NEGATED)?.[1];
   if (!verb) return;
@@ -247,11 +248,19 @@ const CONSENT = /\b(?:don'?t|do not|wouldn'?t|would not) mind (?:if (?:you|we|th
 const PLAIN = { dropp: "drop", remov: "remove", cutt: "cut", skipp: "skip", exclud: "exclude", replac: "replace", swapp: "swap", los: "lose" };
 const consented = text => text.search(CONSENT) < 0 ? text : text.replace(CONSENT, "").replace(/\b(dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b/gi, (_, v) => PLAIN[v.toLowerCase()]);
 
+// Other ways to forbid something, or to say who goes and who stays, put into the words the rules below read.
+const ID = "((?:creator )?\\d{4})", MUST = "(?:really )?(?:must|should|has to|have to|needs to|can|gets to)";
+const PHRASES = [[/\b(?:under|in) no (?:circumstances?|case)(?: (?:should|must|can) (?:we|you))?|\bon no account(?: (?:should|must|can) (?:we|you))?/gi, "never"],
+  [/\bavoid (dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b/gi, (_, v) => `not ${PLAIN[v.toLowerCase()]}`],
+  [new RegExp(`\\b${ID} ${MUST} (?:go|leave)\\b`, "gi"), "drop $1"], [new RegExp(`\\b${ID} ${MUST} (?:stay|remain)\\b`, "gi"), "keep $1"],
+  [/\bstop (?:paying|using|backing)(?= (?:creator )?\d{4}\b)/gi, "drop"]];
+const phrased = text => PHRASES.reduce((t, [rx, to]) => t.replace(rx, to), text);
+
 // Returns one reading, as before, or for a message with several parts:
 // { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
 export function readReply(text, brief, order = []) {
   // "Do not, under any circumstances, drop 0110": the aside must not part the "not" from its verb.
-  text = consented(text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1"));
+  text = phrased(consented(text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1")));
   const parts = clauses(text), finish = r => {
     if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked((r.asks || []).reduce((s, a) => a.said ? s.replace(a.said, "") : s, text), brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
     return r;
@@ -422,7 +431,7 @@ function understood(text, brief, order) {
   }
   const crowd = amounts(list(t));
   if (crowd && /followers|subscribers|subs/.test(crowd[0])) {
-    const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
+    const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators|nobody|no[ -]?one|\bnone\b/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
     if (under) { b.maxFollowers = n; b.minFollowers = null; } else { b.minFollowers = n; b.maxFollowers = null; }
     return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers|subscribers|subs)$/, "")} followers`] };
   }

@@ -20,9 +20,9 @@ Views bought on the new creators, as our plan divided by the other plan (400 tri
 
 | Simulated price follows | Against most-followed | Against own average | Against own average, allowing for big hits |
 |---|---|---|---|
-| Followers | 2.84 (2.06 to 3.47) | 1.04 (0.96 to 1.10) | 1.03 (0.96 to 1.07) |
-| Recent views | 1.21 (0.95 to 1.40) | 1.28 (1.01 to 1.54) | 1.03 (0.87 to 1.13) |
-| Both (used in the app) | 1.43 (1.09 to 1.73) | 1.15 (0.97 to 1.33) | 0.99 (0.91 to 1.14) |
+| Followers | 2.84 (2.00 to 3.51) | 1.04 (0.95 to 1.12) | 1.03 (0.97 to 1.06) |
+| Recent views | 1.21 (0.94 to 1.37) | 1.28 (1.04 to 1.48) | 1.03 (0.88 to 1.13) |
+| Both (used in the app) | 1.43 (1.07 to 1.70) | 1.15 (0.99 to 1.29) | 0.99 (0.91 to 1.14) |
 
 - **The lead over most-followed creators is not confirmed when prices follow recent views.** It was, narrowly, in development.
 - As in development, the plans only tie with own-average plans that allow for big hits.
@@ -63,9 +63,9 @@ from resampling creators. Above 1 is better.
 
 | Simulated price follows | Against most-followed | Against own average | Against own average, allowing for big hits |
 |---|---|---|---|
-| Followers | 3.82 (2.47 to 4.77) | 1.02 (0.98 to 1.12) | 1.00 (0.96 to 1.08) |
-| Recent views | 1.25 (1.01 to 1.47) | 1.38 (1.18 to 1.74) | 1.04 (0.91 to 1.16) |
-| Both (used in the app) | 1.57 (1.12 to 1.83) | 1.21 (1.04 to 1.46) | 1.02 (0.90 to 1.15) |
+| Followers | 3.82 (2.50 to 4.86) | 1.02 (0.97 to 1.12) | 1.00 (0.97 to 1.06) |
+| Recent views | 1.25 (1.03 to 1.47) | 1.38 (1.16 to 1.73) | 1.04 (0.93 to 1.15) |
+| Both (used in the app) | 1.57 (1.18 to 1.86) | 1.21 (1.04 to 1.41) | 1.02 (0.90 to 1.15) |
 
 - Our plans beat the most-followed creators under all three price assumptions.
 - The win over own-average plans comes from valuing creators by expected views, which allows for
