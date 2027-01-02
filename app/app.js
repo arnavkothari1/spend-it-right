@@ -65,29 +65,24 @@ function assumptions(p) {
   return out.join(" ");
 }
 
-function rangeBar(a, max) {
-  const x = v => `${Math.max(0, Math.min(100, (v - 2.3) / (max - 2.3) * 100))}%`;
-  const box = el("div", { className: "range", role: "img",
-    ariaLabel: `Expected views from ${count(10 ** a.lo)} to ${count(10 ** a.hi)}, most likely ${count(a.views)}. Usual ${count(10 ** a.c.usual)}.` });
-  const bar = el("i"), mid = el("b"), usual = el("u");
-  bar.style.left = x(a.lo); bar.style.right = `calc(100% - ${x(a.hi)})`; mid.style.left = x(a.mid); usual.style.left = x(a.c.usual);
-  box.append(bar, mid, usual);
-  return box;
-}
-
-function pickCard(a, max) {
+// One row per creator, so names, views and pay line up for comparison. The reasons open on demand.
+function pickRow(a) {
   const d = doubts(a);
   const ask = (label, text) => el("button", { type: "button", className: "quiet", textContent: label, ariaLabel: `${label} Creator ${a.c.id}`, onclick: () => askAbout(text) });
-  return el("section", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
-    el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
-      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : a.insisted ? "Topic cooling" : "Kept to one: topic cooling" }) : null),
-    el("div", {},
-      el("h3", { textContent: `Creator ${a.c.id}` }),
-      el("span", { className: "small", textContent: `${count(a.c.followers)} followers. ${langName[a.c.lang] || "Titles in " + a.c.lang[0].toUpperCase() + a.c.lang.slice(1)}.` }),
+  const small = (textContent, className = "small") => el("span", { className, textContent });
+  const flag = a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : a.trend === "cooling" ? (a.insisted ? "Topic cooling" : "Kept to one: topic cooling") : null;
+  return el("details", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
+    el("summary", {},
+      el("div", { className: "who" }, el("h3", { textContent: `Creator ${a.c.id}` }),
+        small(`${count(a.c.followers)} followers` + (a.topic === "any" ? "" : ` · ${NAMES[a.topic]}`)),
+        flag ? small(flag) : null,
+        a.c.check.length ? small("Check before paying: " + d.join("; ") + ".", "small check") : null),
+      el("div", { className: "v" }, el("strong", { textContent: count(a.views) }), small(` views a post`), small(`${count(10 ** a.lo)} to ${count(10 ** a.hi)} likely`)),
+      el("div", { className: "cost" }, el("strong", { textContent: rupees(a.cost) }), small(plural(a.posts, "post")))),
+    el("div", { className: "why" },
       el("p", { textContent: (a.insisted ? "You asked for this creator. " : "") + why(a, data, true) }),
-      rangeBar(a, max),
-      el("span", { className: "small", textContent: `Likely between ${count(10 ** a.lo)} and ${count(10 ** a.hi)} views a post` }),
-      d.length ? el("p", { className: a.c.check.length ? "check" : "small", textContent: (a.c.check.length ? "Check before paying: " : "Less sure because ") + d.join("; ") + "." }) : null,
+      el("p", { textContent: `Their usual post gets ${count(10 ** a.c.usual)} views. ${langName[a.c.lang] || "Titles in " + titled(a.c.lang)}.` }),
+      d.length && !a.c.check.length ? el("p", { textContent: "Less sure because " + d.join("; ") + "." }) : null,
       el("div", { className: "card-act" }, ask("Why", `Why creator ${a.c.id}?`), ask("Drop", `Drop creator ${a.c.id}`))));
 }
 // A card button is the same as typing it. Where the reply bar is not pinned, focus follows the answer.
@@ -170,44 +165,59 @@ function startOver() {
   return button;
 }
 
-function draw(note) {
+// What to do after approving, in a form that can be pasted into a sheet.
+function terms(p) {
+  const rows = [["Creator", "Posts", "Price", "Views to beat"],
+    ...p.chosen.map(a => [`Creator ${a.c.id}`, String(a.posts), rupees(a.cost), count(10 ** a.lo)])];
+  const copy = el("button", { type: "button", className: "quiet", textContent: "Copy the table", onclick: async () => {
+    try { await navigator.clipboard.writeText(rows.map(r => r.join("\t")).join("\n")); copy.textContent = "Copied"; }
+    catch { copy.textContent = "Couldn't copy, so select the table instead"; }
+  } });
+  const tr = (cells, tag) => el("tr", {}, ...cells.map(textContent => el(tag, { textContent })));
+  return [el("table", {}, el("thead", {}, tr(rows[0], "th")), el("tbody", {}, ...rows.slice(1).map(r => tr(r, "td")))),
+    el("p", { className: "small", textContent: "Prices are simulated. Views to beat is the low end of my range for one post, three months after it." }), copy];
+}
+
+function draw(note, undoable) {
   const p = plan, memo = $("#memo");
   const kids = [];
-  if (note) kids.push(el("p", { className: "changed", textContent: note }));
-  kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}” Budget now: ${rupees(p.brief.budget)}.` }));
+  $("#goal-line").replaceChildren(el("span", { textContent: p.brief.goal, title: p.brief.goal }), el("span", { textContent: ` · ${rupees(p.brief.budget)}` }));
+  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note }),
+    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: `No creator in my data fits all of these limits: ${limits(p.brief)}. Loosen one and I will plan again.` }));
   } else {
-    const changed = agents(p);
-    kids.push(el("h1", { tabIndex: -1, textContent: `Count on at least ${count(p.total.lo)} views (a 9 in 10 chance). The middle estimate is ${count(p.total.mid)}.` }),
-      el("p", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}.` }),
-      el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
-      el("p", { textContent: `My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.` }),
-      el("div", { className: "top-act" }, ...(approved ? [el("strong", { textContent: "Approved." }), el("a", { href: "#done", textContent: "See the next steps" })]
-        : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])),
-      el("p", { className: "small", textContent: assumptions(p) + " Correct me below if that's wrong." }));
+    const changed = agents(p), strong = textContent => el("strong", { textContent });
+    kids.push(el("h1", { tabIndex: -1, className: "figure" }, el("span", { textContent: "Count on at least, 9 times in 10 " }), strong(`${count(p.total.lo)} views`)),
+      el("p", { className: "sub" }, "Middle estimate ", strong(count(p.total.mid)), " · ", strong(rupees(p.spent)), " across ", strong(plural(p.chosen.length, "creator"))),
+      el("div", { className: "top-act" }, ...(approved ? [strong("Approved."), el("a", { href: "#done", textContent: "See the next steps" })]
+        : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])));
     // The strip is a picture only: narrow segments are too small to press, so the links are in the list below it.
     const strip = el("div", { className: "strip", ariaHidden: "true" });
+    const most = Math.max(...p.chosen.map(a => a.cost));
     p.chosen.forEach(a => {
-      const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
-      s.style.flex = `${a.cost} 1 0`; strip.append(s);
+      const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}` });
+      s.style.flex = `${a.cost} 1 0`;
+      // Darker means more money, so equal payments look equal and no shade reads as a category.
+      s.style.background = `color-mix(in srgb, var(--link) ${Math.round(25 + 75 * a.cost / most)}%, var(--bg))`;
+      strip.append(s);
     });
-    if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
-    kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
+    if (p.left > 0) { const h = el("i", { className: "held", title: `Held back: ${rupees(p.left)}` }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
+    kids.push(strip, el("details", { className: "split" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
       el("ul", {}, ...p.chosen.map(a => el("li", {}, el("a", { href: "#c" + a.c.id, textContent: `Creator ${a.c.id}` }), `: ${rupees(a.cost)}`)), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
-    const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
-    kids.push(el("h2", { textContent: "Whom to pay, and why" }),
-      el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
-      ...p.chosen.slice(0, p.chosen.length > 6 ? 5 : 6).map(a => pickCard(a, max)));
+    kids.push(el("h2", { className: "sr", textContent: "Whom to pay, and why" }),
+      ...p.chosen.slice(0, p.chosen.length > 6 ? 5 : 6).map(pickRow));
     if (p.chosen.length > 6) {
       const small = p.chosen.slice(5);
-      kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
+      kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(pickRow)));
     }
+    kids.push(el("p", { className: "small", textContent: assumptions(p) + " Correct me below if that's wrong." }));
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
     const clash = settled(p), lost = gaveUp(p), held = p.chosen.filter(a => !a.insisted && (a.doubtful || a.trend === "cooling")).length;
     kids.push(el("h2", { textContent: "How sure, and why" }),
-      ul([`Agents: each one's effect, found by planning again without it.`,
+      ul([`My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.`,
+        `About one time in ten I'd expect more than ${count(p.total.hi)} views in total, three months after each post.`,
         held ? `Disagreements: ${plural(held, "creator")} held back for unusual numbers or a cooling topic.` : `Disagreements: ${clash.length === 1 && clash[0].startsWith("Forecast") ? "none in this plan" : p.chosen.some(a => a.insisted && (a.doubtful || a.trend === "cooling")) ? "a doubt about a creator you asked for" : "a creator was left out over a doubt"}.`,
         `Given up: ${p.famous ? `Creator ${p.famous.c.id}, the best-known name you could afford` : lost.length ? "other creators and options" : "nothing notable"}.`,
         `Wrong if: the whole plan gets under ${count(p.total.lo)} views.`]),
@@ -220,7 +230,7 @@ function draw(note) {
         el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p))));
     if (approved) kids.push(el("div", { className: "done", id: "done", tabIndex: -1 }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next:" }),
-      el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))),
+      el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))), ...terms(p),
       el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
         el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver())));
     else {
@@ -235,7 +245,7 @@ function draw(note) {
   }
   if (!p.chosen.length) kids.push(el("div", { className: "act" }, history.length ? el("button", { type: "button", textContent: "Undo last change", onclick: undo }) : null, startOver()));
   // Straight after the headline block, so a broken limit is never far down the page.
-  kids.splice(kids.findIndex(k => k?.tagName === "H1") + 1, 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
+  kids.splice(kids.findIndex(k => k?.tagName === "H1") + (p.chosen.length ? 2 : 1), 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
   memo.replaceChildren(...kids.filter(Boolean));
   chips();
   keep();
@@ -257,7 +267,7 @@ function chips() {
     ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
   const list = [...new Map(all.map(x => [x[0], x])).values()].map(button), rest = list.slice(4);
   rest.forEach(b => { b.hidden = true; });
-  const more = el("button", { type: "button", textContent: "More questions", ariaExpanded: "false", onclick: () => {
+  const more = el("button", { type: "button", className: "more", textContent: "More questions", ariaExpanded: "false", onclick: () => {
     const open = more.ariaExpanded !== "true";
     more.ariaExpanded = String(open); more.textContent = open ? "Fewer questions" : "More questions";
     rest.forEach(b => { b.hidden = !open; });
@@ -288,8 +298,17 @@ function say(text, me) {
   $("#talk").append(p);
   $("#talk").tabIndex = 0; // keyboard scrolling; set once it has content, so there is no empty tab stop
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
+  if (me) earlier(false); else earlier($("#older").ariaExpanded === "true");
   p.scrollIntoView({ block: "nearest" });
 }
+
+// Only the latest exchange shows, so the reply area stays small; older ones open on request.
+function earlier(open) {
+  const all = [...$("#talk").children], from = all.map(p => p.className).lastIndexOf("me");
+  all.forEach((p, i) => { p.hidden = !open && i < from; });
+  Object.assign($("#older"), { hidden: from <= 0, ariaExpanded: String(open), textContent: open ? "Hide earlier replies" : "Show earlier replies" });
+}
+$("#older").addEventListener("click", () => earlier($("#older").ariaExpanded !== "true"));
 
 const and = xs => xs.length < 2 ? xs.join() : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 function compare(old, now, notes) {
@@ -321,7 +340,7 @@ function change(asked, said) {
   const lapsed = approved && signature(plan) !== signature(old);
   const withdrawn = lapsed ? " Your approval was withdrawn, so approve the plan again if you are happy with it." : "";
   if (lapsed) approved = false;
-  draw(compare(old, plan, notes) + withdrawn);
+  draw(compare(old, plan, notes) + withdrawn, true);
   if (fromMemo) focusHeadline();
   say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.${withdrawn}`);
   if (failed.length) say(failed.join(" "));
@@ -422,7 +441,7 @@ function act(r, text) {
       const mine = a.cost / (a.views * a.posts), all = plan.chosen.map(x => x.cost / (x.views * x.posts)).sort((x, y) => x - y), rank = all.filter(x => x < mine).length + 1;
       return say(`Creator ${r.id} costs ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, or ${each(mine)} for each likely view. That is ${rank === 1 ? "the best rate" : rank === all.length ? "the dearest rate" : `number ${rank} of ${all.length} for value`} in this plan. The price is simulated, so get a real quote. Say "drop creator ${r.id}" and I'll move the money.`);
     }
-    return say(explain(plan, a, data));
+    return say(explain(plan, a));
   }
   if (r.ask === "whatif") {
     if (!Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
@@ -488,7 +507,7 @@ function act(r, text) {
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
   if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits}`);
   if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
-  if (r.ask === "total") return say(`In total, ${sure(plan.total)}. Eight times in ten it should land between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits}`);
+  if (r.ask === "total") return say(`In total, ${sure(plan.total)}. About one time in ten it should pass ${count(plan.total.hi)}. ${hits}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
   if (r.ask === "track") return say(`Compare each post's views with the range on this page. If Creator ${biggest().c.id}'s first post stays under ${count(10 ** biggest().lo)} after three months, my forecast for them was wrong. For sales, give each creator their own link or code.`);
@@ -588,7 +607,15 @@ function invalid(on) {
   for (const [k, v] of [["aria-invalid", "true"], ["aria-describedby", "error"]]) on ? $("#goal").setAttribute(k, v) : $("#goal").removeAttribute(k);
 }
 
+// Planning blocks the page for a moment, so say so and let it paint first.
 async function begin(text) {
+  const go = $("#draft");
+  if (go.disabled) return;
+  Object.assign(go, { disabled: true, textContent: "Drafting…" });
+  try { await new Promise(r => setTimeout(r, 30)); await draft(text); }
+  finally { Object.assign(go, { disabled: false, textContent: "Draft the plan" }); }
+}
+async function draft(text) {
   fail(""); invalid(false);
   begun = true; // a goal typed while creators.json loads wins over the saved plan
   try { await loaded; } catch { return noData(); }
@@ -597,17 +624,21 @@ async function begin(text) {
   hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };
+    Object.assign($("#said"), { textContent: `You said: “${b.goal}”`, hidden: !b.goal });
+    $("#examples").hidden = true;
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
-    if (q.need === "goal") {
-      const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
-      if (!m && pending?.goal === b.goal) fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
-      if (m && pending?.goal === b.goal) hints.replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
-    }
+    if (q.need === "goal") suggest(b.goal);
     return;
   }
   plan = makePlan(data, b);
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
   draw(); scrollTo(0, 0); focusHeadline();
+}
+async function suggest(goal) {
+  const m = await meaning("products", goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
+  if (pending?.goal !== goal) return;
+  if (!m) return fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
+  $("#hints").replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
 }
 // Bring back the saved plan. If it can't be read or planned, the start page stays.
 loaded.then(() => {

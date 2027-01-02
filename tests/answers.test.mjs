@@ -21,9 +21,10 @@ test("the doubt is answered with the downside, the smaller round and a recommend
   assert.match(text, /one time in ten.*smaller step.*My recommendation: take that first round/);
   assert.match(verdict(plan, null).join(" "), /My recommendation: get real quotes/);
 });
-test("why a creator covers fit, price per view and the range", () => {
-  const text = explain(plan, plan.chosen[1], data);
-  assert.match(text, /match to your goal.*for each likely view.*cheaper per view.*eight times in ten.*times the bottom.*earlier posts/);
+test("why a creator is short: why chosen and price against the rest", () => {
+  const text = explain(plan, { ...plan.chosen[1], trend: "steady", c: { ...plan.chosen[1].c, check: [] } });
+  assert.match(text, /match to your goal.*for each likely view.*cheaper per view/);
+  assert.equal(text.split(/\. (?=[A-Z])/).length, 2);
 });
 test("next steps name flagged creators only when there are some", () => {
   const clean = { ...plan, chosen: plan.chosen.map(a => ({ ...a, c: { ...a.c, check: [] } })) };
@@ -64,8 +65,8 @@ test("only a whole reply accepts or turns down a suggestion", () => {
 });
 test("a creator asked for by name is not said to be held to one post for cooling", () => {
   const a = { ...plan.chosen[0], insisted: true, posts: 1, trend: "cooling" };
-  const text = explain(plan, a, data);
+  const text = explain(plan, a);
   assert.match(text, /You asked for this creator.*cooling, so be careful.*because you asked for them/);
   assert.doesNotMatch(text, /so I kept this/);
-  assert.match(explain(plan, { ...a, insisted: false }, data), /so I kept this to one post/);
+  assert.match(explain(plan, { ...a, insisted: false }), /so I kept this to one post/);
 });

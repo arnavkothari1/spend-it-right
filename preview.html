@@ -5,89 +5,147 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spend It Right: creator campaign planner</title>
 <link rel="icon" href="data:,">
-<style>:root{--ground:#e9eef0;--sheet:#fff;--ink:#13242b;--soft:#51646c;--line:#cfd9dd;--edge:#6b818a;--ring:#8a5a00;--main:#0b5d6b;--mark:#f2b134;--bad:#a03c1c;
- --s1:#0b5d6b;--s2:#2d7d8b;--s3:#6aaab4;--s4:#a9cdd3;--body:"Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;--head:Georgia,"Noto Serif",serif}
-@media(prefers-color-scheme:dark){:root{--ground:#0e181c;--sheet:#152329;--ink:#e6eef0;--soft:#9db0b7;--line:#2b3c43;--edge:#5f7d88;--ring:#f2b134;--main:#6cc3cf;--mark:#f2b134;--bad:#f09a78;--s1:#6cc3cf;--s2:#4797a3;--s3:#30707b;--s4:#234f58}::placeholder{color:var(--soft)}}
+<style>:root{color-scheme:light dark;--bg:#ffffff;--fill:#f5f5f7;--ink:#1d1d1f;--soft:#6a6a6f;--line:#e8e8ed;--edge:#86868b;--blue:#0a5cd8;--link:#0a5cd8;--bad:#a8321a}
+@media(prefers-color-scheme:dark){:root{--bg:#111113;--fill:#1c1c1e;--ink:#f5f5f7;--soft:#a1a1a6;--line:#2c2c2e;--edge:#6e6e73;--blue:#0a5cd8;--link:#6aadff;--bad:#ff8f7a}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 var(--body)}
-main{max-width:820px;margin:0 auto;padding:0 20px}
-h1,h2{font-family:var(--head);font-weight:400;text-wrap:balance;margin:0}
-h1{font-size:clamp(2rem,6vw,3.1rem);line-height:1.12}h2{font-size:1.45rem;margin:2.4rem 0 .7rem}
-p{margin:.5rem 0;max-width:65ch}a{color:var(--main)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+::selection{background:color-mix(in srgb,var(--link) 25%,transparent)}
+main{max-width:920px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-weight:650;text-wrap:balance;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(2.1rem,5.5vw,3.4rem);line-height:1.08}
+h2{font-size:1.3rem;margin:2.2rem 0 .6rem}h3{font-size:1.05rem;letter-spacing:-.01em}
+p,li{text-wrap:pretty}p{margin:.5rem 0}
+a{color:var(--link);text-underline-offset:3px}
+ul{padding-left:1.15rem;margin:.4rem 0}li{margin:.35rem 0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:6px;padding:.65rem 1.1rem;background:var(--main);color:var(--sheet);font-weight:600;white-space:nowrap}
-button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
-.skip{position:absolute;left:8px;top:-9rem;z-index:1;background:var(--sheet);color:var(--main);padding:.5rem .8rem;border-radius:6px}.skip:focus{top:8px}
-.link{background:none;color:var(--main);padding:.2rem .1rem;font-weight:400;text-decoration:underline;text-underline-offset:3px;margin-right:.7rem}
-#start{padding:12vh 0 4rem}.lead{font-size:1.15rem;color:var(--soft)}
-#goal-form{margin:1.8rem 0 .8rem;display:grid;gap:.8rem;justify-items:start}
-textarea,input{width:100%;background:var(--sheet);border:1px solid var(--edge);border-radius:8px;padding:.8rem 1rem}
-.hint,.small{color:var(--soft);font-size:.94rem}#ask{border-left:4px solid var(--mark);padding:.3rem 0 .3rem 1rem;font-size:1.1rem}
-#memo{background:var(--sheet);border-radius:10px;margin:28px 0;padding:clamp(20px,5vw,48px)}
-#memo h1{font-size:clamp(1.6rem,4.6vw,2.3rem);margin:.2rem 0 .8rem}
-.said{color:var(--soft);margin:0}
-.changed{border-left:4px solid var(--mark);padding:.15rem 0 .15rem 1rem;margin:0 0 1.4rem}
-.strip{display:flex;height:56px;gap:2px;margin:1.5rem 0 .4rem;border-radius:6px;overflow:hidden}
-.strip i{display:grid;place-items:center;min-width:4px;color:#fff;font-size:.8rem;font-style:normal;overflow:hidden;transition:flex-grow .5s ease}
-.strip i:nth-child(4n+1){background:var(--s1)}.strip i:nth-child(4n+2){background:var(--s2)}.strip i:nth-child(4n+3){background:var(--s3)}.strip i:nth-child(4n){background:var(--s4)}
-.strip i:nth-child(4n+3),.strip i:nth-child(4n){color:#13242b;box-shadow:inset 0 0 0 1px var(--s1)}
-.strip .held{border:1px dashed var(--soft);background:none;color:var(--ink);display:grid;place-items:center;font-size:.8rem;border-radius:0 6px 6px 0;overflow:hidden}
-@media(prefers-color-scheme:dark){.strip i{color:#0e181c}.strip i:nth-child(4n+3),.strip i:nth-child(4n){color:#e6eef0}}
-#memo summary{min-height:24px}
-details li a{display:inline-block;min-width:24px;min-height:24px}
-.pick{display:grid;grid-template-columns:8.2rem 1fr;gap:0 1.4rem;padding:1.1rem 0;border-top:1px solid var(--line);scroll-margin-top:12px}
-.pick:target,.pick.about{background:color-mix(in srgb,var(--mark) 14%,transparent)}
-.pay{font-family:var(--head);font-size:1.3rem;font-variant-numeric:tabular-nums}.pick .small{display:block}
-.card-act{display:flex;gap:.5rem;margin-top:.5rem}.card-act button{padding:.25rem .8rem;font-size:.92rem;font-weight:400}
-.top-act{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin:1rem 0}
-.first{margin-top:1.8rem}#rest summary,#sure summary{padding:1rem 0;border-top:1px solid var(--line);cursor:pointer;font-weight:600}.link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
-.pick h3{margin:0;font-size:1.05rem}.pick p{margin:.25rem 0}
-.range{height:22px;position:relative;margin:.5rem 0 0;max-width:430px}
-.range i{position:absolute;top:9px;height:5px;border-radius:3px;background:var(--s2)}.range b{position:absolute;top:4px;width:4px;height:15px;border-radius:2px;background:var(--ink)}
-.range u{position:absolute;top:2px;width:0;height:19px;border-left:2px dashed var(--ring)}
-.check{color:var(--bad)}ul{padding-left:1.15rem;margin:.4rem 0;max-width:65ch}li{margin:.35rem 0}
-.act{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem;align-items:center}.quiet{background:none;border:1px solid var(--line);color:var(--ink)}
-.confirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.8rem}.confirm p{flex-basis:100%;margin:0}
-.done{background:color-mix(in srgb,var(--main) 12%,transparent);padding:1rem 1.2rem;border-radius:8px;margin-top:2rem}
-#reply-form{position:sticky;bottom:0;background:var(--ground);border-top:1px solid var(--line);padding:10px max(20px,calc(50% - 390px)) 14px}
-#reply-form .row{display:flex;gap:.6rem}#talk{max-height:24vh;overflow:auto}#talk p{margin:.2rem 0 .7rem}#talk .me{color:var(--soft)}
-#chips{display:flex;flex-wrap:wrap;gap:.4rem;max-height:30vh;overflow:auto;padding:5px 5px 9px;margin:0 -3px}#hints{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}#chips button,#hints button{background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:.92rem;padding:.35rem .75rem;border-radius:18px}
-footer{max-width:820px;margin:0 auto;padding:18px 20px 30px;color:var(--soft);font-size:.86rem}
-@media(max-width:560px){#talk{max-height:min(22vh,12rem)}.pick{grid-template-columns:1fr}.strip{height:44px}#memo{margin:12px -10px}}
+.small{color:var(--soft);font-size:.88rem}.check{color:var(--bad)}
+
+button,input,textarea{font:inherit;color:inherit;caret-color:var(--link)}
+button{cursor:pointer;border:0;border-radius:999px;padding:.6rem 1.4rem;background:var(--blue);color:#fff;white-space:nowrap}
+button:hover{filter:brightness(1.1)}button:disabled{cursor:progress;opacity:.65}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.quiet,#chips button,#hints button{background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.quiet:hover,#chips button:hover,#hints button:hover{filter:brightness(.97)}
+.link{background:none;color:var(--link);padding:.2rem .1rem;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+summary{cursor:pointer}
+.skip{position:absolute;left:8px;top:-9rem;z-index:2;background:var(--bg);padding:.5rem .8rem;border-radius:8px}.skip:focus{top:8px}
+
+header{display:flex;align-items:baseline;gap:24px;min-height:52px;padding:14px clamp(20px,3vw,40px);border-bottom:1px solid var(--line)}
+header b{white-space:nowrap;letter-spacing:-.01em}
+#goal-line{display:flex;justify-content:flex-end;flex:1;min-width:0;margin:0;color:var(--soft);font-size:.86rem;white-space:pre}
+#goal-line span:first-child{overflow:hidden;text-overflow:ellipsis}
+
+#start{max-width:640px;margin:0 auto;padding:11vh 0 3rem;text-align:center}
+.lead{font-size:1.2rem;color:var(--soft);margin:.9rem auto 0}
+#goal-form{display:grid;gap:.8rem;justify-items:center;margin:2rem 0 1rem}
+textarea{width:100%;background:var(--bg);border:1px solid var(--edge);border-radius:22px;padding:1rem 1.3rem;resize:vertical}
+#said{color:var(--soft);margin:0;justify-self:start;text-align:left}
+#ask{font-size:1.3rem;font-weight:600;margin:0;justify-self:start;text-align:left}
+#hints{display:flex;flex-wrap:wrap;gap:.4rem;justify-self:start}#hints:empty{display:none}
+#error:empty{display:none}#error{color:var(--bad);justify-self:start;text-align:left}
+.hint{color:var(--soft);font-size:.92rem}.hint .link{margin:0 .35rem}
+
+#memo{padding:48px 0 24px}
+#memo>h1,.sub,.top-act{text-align:center}
+.figure span{display:block;font-size:1.15rem;font-weight:400;letter-spacing:0;color:var(--soft)}
+.figure strong{display:block;font-size:clamp(2.9rem,13vw,6.5rem);line-height:1.08;font-weight:650;letter-spacing:-.035em}
+.sub{font-size:1.3rem;color:var(--soft);margin:.3rem 0 0}.sub strong{color:var(--ink);font-weight:600}
+.top-act{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:1rem;margin:1.4rem 0 2.1rem}
+.top-act button{padding:.75rem 1.8rem}
+#memo>.check{text-align:center;max-width:60ch;margin:.8rem auto 0}
+#memo>h1:not(.figure){margin:1.5rem 0 1rem}#memo>h1:not(.figure)~p{text-align:center;margin-inline:auto;max-width:60ch}#memo>h1:not(.figure)~.act{justify-content:center}
+.changed{display:flex;align-items:center;gap:1rem;justify-content:space-between;background:var(--fill);border-radius:18px;padding:.7rem 1.1rem;margin:-20px 0 2rem;font-size:.94rem}
+.changed p{margin:0}
+
+.strip{display:flex;gap:3px;height:14px;border-radius:8px;overflow:hidden}
+.strip i{min-width:6px;transition:flex-grow .5s cubic-bezier(.16,1,.3,1)}
+.strip .held{background:repeating-linear-gradient(135deg,var(--edge) 0 1.5px,transparent 1.5px 5px)}
+.split{color:var(--soft);font-size:.86rem;margin:.5rem 0 1.1rem}.split summary{padding:.2rem 0}
+.split li a{display:inline-block;min-width:24px;min-height:24px}
+
+.pick{border-top:1px solid var(--line);scroll-margin-top:12px}
+.pick summary{display:grid;grid-template-columns:minmax(0,1fr) 11rem 9rem;grid-template-areas:"who v cost";gap:.2rem 1rem;align-items:center;padding:13px 4px;list-style:none}
+.pick summary::-webkit-details-marker{display:none}
+.pick summary:hover,.pick[open] summary,.pick:target,.pick.about{background:var(--fill)}
+.pick.about{background:color-mix(in srgb,var(--link) 9%,var(--bg))}
+.who{grid-area:who}.v{grid-area:v}.cost{grid-area:cost;text-align:right}
+.who h3::after{content:"";display:inline-block;width:.38em;height:.38em;margin-left:.6em;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-.22em) rotate(45deg)}
+.pick[open] h3::after{transform:rotate(225deg)}
+.pick summary .small{display:block;line-height:1.35}.pick summary .v .small:first-of-type{display:inline}
+.v strong{font-weight:400}.cost strong{font-weight:600}
+.why{padding:.4rem 4px 1.1rem;max-width:65ch;font-size:.95rem}
+.card-act{display:flex;gap:.5rem;margin-top:.7rem}.card-act button{padding:.3rem 1.1rem;font-size:.9rem}
+#rest>summary,#sure>summary{padding:1rem 4px;border-top:1px solid var(--line);font-weight:600}
+#sure{border-bottom:1px solid var(--line)}#sure>ul:last-child{margin-bottom:1.2rem}
+#memo>ul,#sure ul{max-width:70ch}
+.first{margin-top:1.8rem}
+.act{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.8rem;align-items:center}
+.confirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.7rem;scroll-margin:24px}.confirm p{flex-basis:100%;margin:0}
+.done{border-top:1px solid var(--ink);padding-top:1.2rem;margin-top:2.4rem}
+table{width:100%;border-collapse:collapse;margin:1.2rem 0 .3rem;font-size:.95rem}
+th,td{text-align:right;padding:.6rem 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{font-size:.82rem;font-weight:400;color:var(--soft)}
+
+/* The reply area floats, and never takes more than 30% of the screen. */
+#reply-form{position:sticky;bottom:12px;z-index:1;display:flex;flex-direction:column;gap:6px;width:min(720px,100% - 24px);max-height:30vh;max-height:30dvh;margin:16px auto 0;padding:8px;background:var(--fill);border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 40px #0000001f}
+#reply-form:focus-within{border-color:var(--link)}
+#older{align-self:center;flex:none;background:none;color:var(--link);font-size:.8rem;padding:0 .6rem}
+#talk{flex:0 1 auto;min-height:0;overflow:auto;padding:0 12px;font-size:.92rem}#talk:empty{display:none}
+#talk p{margin:.2rem 0 .5rem}#talk .me{color:var(--soft);text-align:right}
+#chips{flex:none;display:flex;flex-wrap:wrap;gap:6px;max-height:5.4rem;overflow:auto;padding:3px}#chips:empty{display:none}
+#chips button,#hints button{background:var(--bg);font-size:.86rem;padding:.35rem .85rem}
+#reply-form .row{flex:none;display:flex;gap:6px}
+#reply{flex:1;min-width:0;background:none;border:0;border-radius:999px;padding:.55rem 1rem}
+::placeholder{color:var(--soft)}
+
+footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);font-size:.8rem;text-wrap:pretty}
+
+@media(max-width:560px){
+  #memo{padding-top:28px}.figure span{font-size:1rem}.sub{font-size:1.05rem}.top-act{margin:1.1rem 0 1.6rem}
+  .pick summary{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who cost" "v v";align-items:start}
+  .pick summary .v .small{display:inline}.pick summary .v .small:last-child::before{content:" · "}
+  .changed{flex-direction:column;align-items:flex-start;margin-top:-10px}
+  #chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  th,td{font-size:.86rem}
+}
 /* High zoom leaves too little height to pin the reply bar over the page. */
-@media(max-height:500px){#reply-form{position:static}#talk{max-height:50vh}}
+@media(max-height:500px){#reply-form{position:static;max-height:none}#talk{max-height:50vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{#reply-form,.act,.top-act,.card-act{display:none!important}body{background:#fff}}
+@media print{:root{color-scheme:light;--bg:#fff;--fill:#fff;--ink:#000;--soft:#555;--line:#ccc}
+  #reply-form,.act,.top-act,.card-act,#older,.skip,.done button,.changed button{display:none!important}
+  #goal-line{white-space:normal}.pick{break-inside:avoid}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <a class="skip" href="#reply" id="skip-reply" hidden>Skip to the reply box</a>
+<header><b>Spend It Right</b><p id="goal-line"></p></header>
 <main id="main" tabindex="-1">
   <section id="start">
     <h1>Tell me what you are launching.</h1>
     <p class="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
     <form id="goal-form">
+      <p id="said" hidden></p>
+      <p id="ask" role="status" hidden></p>
+      <div id="hints"></div>
       <label class="sr" for="goal">Your goal and budget</label>
       <textarea id="goal" rows="3" placeholder="We are launching a sunscreen for college students and we have ₹10 lakh."></textarea>
-      <button type="submit">Draft the plan</button>
+      <div id="error" role="alert"></div>
+      <button type="submit" id="draft">Draft the plan</button>
     </form>
-    <p class="hint">Try: <button type="button" class="link" data-goal="We are launching a sunscreen for college students and we have ₹10 lakh.">sunscreen for students</button>
+    <p class="hint" id="examples">Try: <button type="button" class="link" data-goal="We are launching a sunscreen for college students and we have ₹10 lakh.">sunscreen for students</button>
       <button type="button" class="link" data-goal="Budget earbuds for gamers, ₹5 lakh, keep it safe.">earbuds for gamers</button>
       <button type="button" class="link" data-goal="A healthy snack for busy parents. We can spend ₹8 lakh.">snacks for parents</button></p>
-    <div id="error" role="alert"></div>
-    <p id="ask" role="status" hidden></p>
-    <div id="hints"></div>
   </section>
   <article id="memo" hidden></article>
 </main>
 <form id="reply-form" hidden>
+  <button type="button" id="older" aria-controls="talk" aria-expanded="false" hidden>Show earlier replies</button>
   <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
   <div id="chips" role="group" aria-label="Suggested replies" tabindex="-1"></div>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
-    <input id="reply" autocomplete="off" placeholder="Push back: cut the budget, drop someone, ask why">
+    <input id="reply" autocomplete="off" placeholder="Ask why, or change it">
     <button type="submit">Send</button>
   </div>
 </form>
@@ -416,27 +474,21 @@ function verdict(p, first) {
   return out;
 }
 
-// "Why this creator?", and what their range means.
-function explain(p, a, data) {
+// "Why this creator?": why chosen and what they cost beside the rest, kept short.
+function explain(p, a) {
   const fit = p.brief.topics[a.topic], rate = x => x.cost / (x.views * x.posts);
-  const out = [`${a.insisted ? "You asked for this creator. " : ""}Creator ${a.c.id} is here to reach your buyers through ${NAMES[a.topic]}, which I judged a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal. About ${Math.round(a.share * 100)}% of their recent posts are about it.`];
-  if (a.reach < 1) out.push("Their titles suggest an audience outside your market, which counted against them.");
-  else if (p.brief.languages.length) out.push("They post in a language you asked for.");
-  else if (p.brief.market === "india") out.push("Their titles suggest an Indian audience, which is a guess.");
-  const others = p.chosen.filter(x => x.c.id !== a.c.id).map(rate).sort((x, y) => x - y);
-  out.push(`At a simulated ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, they cost ${each(rate(a))} for each likely view.` +
-    (others.length ? ` The other picks run from ${each(others[0])} to ${each(others.at(-1))}, and ${others.filter(x => x < rate(a)).length} of the ${others.length} are cheaper per view.` : ""));
-  const times = 10 ** a.width, usual = data.test.typical_range_times;
-  out.push(`The range, ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post, is where I expect a post to land eight times in ten, with ${count(a.views)} in the middle.`,
-    `The top is ${+times.toPrecision(2)} times the bottom, ${times > usual * 1.2 ? "wider than" : times < usual * 0.8 ? "narrower than" : "close to"} the ${Math.round(usual)} times that was typical in my tests. It is wide because posts differ a lot in views and I can't tell beforehand which will do well. I have ${a.c.n <= 6 ? "only " : ""}${a.c.n} earlier posts of theirs to go on.`);
-  if (a.trend === "cooling") out.push(a.insisted ? "Their topic has been cooling, so be careful. They have one post because you asked for them, and creators added that way get one." : "Their topic has been cooling, so I kept this to one post.");
+  const others = p.chosen.filter(x => x.c.id !== a.c.id).map(rate);
+  const out = [`${a.insisted ? "You asked for this creator. " : ""}Creator ${a.c.id} is here to reach your buyers through ${NAMES[a.topic]}, which I judged a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal (about ${Math.round(a.share * 100)}% of their recent posts)${a.reach < 1 ? ", though their titles suggest an audience outside your market" : ""}.`,
+    `At a simulated ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, they cost ${each(rate(a))} for each likely view` +
+      (others.length ? `, and ${others.filter(x => x < rate(a)).length} of the other ${others.length} picks are cheaper per view.` : ".")];
   if (a.c.check.length) out.push(`Check before paying: ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
+  if (a.trend === "cooling") out.push(a.insisted ? "Their topic has been cooling, so be careful. They have one post because you asked for them, and creators added that way get one." : "Their topic has been cooling, so I kept this to one post.");
   return out.join(" ");
 }
 
 // What to do after approving, from the creators actually in the plan.
 function nextSteps(p) {
-  const out = [`Get real quotes. My prices are simulated: ${p.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}`).join(", ")}.`];
+  const out = ["Get real quotes. My prices are simulated."];
   for (const a of flagged(p)) out.push(`Before paying Creator ${a.c.id}, check why ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
   out.push("Ask each creator for their own audience report, and give each their own link or code.");
   const twice = p.chosen.filter(a => a.posts > 1);
@@ -1191,29 +1243,24 @@ function assumptions(p) {
   return out.join(" ");
 }
 
-function rangeBar(a, max) {
-  const x = v => `${Math.max(0, Math.min(100, (v - 2.3) / (max - 2.3) * 100))}%`;
-  const box = el("div", { className: "range", role: "img",
-    ariaLabel: `Expected views from ${count(10 ** a.lo)} to ${count(10 ** a.hi)}, most likely ${count(a.views)}. Usual ${count(10 ** a.c.usual)}.` });
-  const bar = el("i"), mid = el("b"), usual = el("u");
-  bar.style.left = x(a.lo); bar.style.right = `calc(100% - ${x(a.hi)})`; mid.style.left = x(a.mid); usual.style.left = x(a.c.usual);
-  box.append(bar, mid, usual);
-  return box;
-}
-
-function pickCard(a, max) {
+// One row per creator, so names, views and pay line up for comparison. The reasons open on demand.
+function pickRow(a) {
   const d = doubts(a);
   const ask = (label, text) => el("button", { type: "button", className: "quiet", textContent: label, ariaLabel: `${label} Creator ${a.c.id}`, onclick: () => askAbout(text) });
-  return el("section", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
-    el("div", {}, el("span", { className: "pay", textContent: rupees(a.cost) }), el("span", { className: "small", textContent: plural(a.posts, "post") }),
-      a.doubtful || a.trend === "cooling" ? el("span", { className: "small", textContent: a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : a.insisted ? "Topic cooling" : "Kept to one: topic cooling" }) : null),
-    el("div", {},
-      el("h3", { textContent: `Creator ${a.c.id}` }),
-      el("span", { className: "small", textContent: `${count(a.c.followers)} followers. ${langName[a.c.lang] || "Titles in " + a.c.lang[0].toUpperCase() + a.c.lang.slice(1)}.` }),
+  const small = (textContent, className = "small") => el("span", { className, textContent });
+  const flag = a.doubtful ? (a.insisted ? "Unusual numbers" : "Kept small: unusual numbers") : a.trend === "cooling" ? (a.insisted ? "Topic cooling" : "Kept to one: topic cooling") : null;
+  return el("details", { className: "pick", id: "c" + a.c.id, tabIndex: -1 },
+    el("summary", {},
+      el("div", { className: "who" }, el("h3", { textContent: `Creator ${a.c.id}` }),
+        small(`${count(a.c.followers)} followers` + (a.topic === "any" ? "" : ` · ${NAMES[a.topic]}`)),
+        flag ? small(flag) : null,
+        a.c.check.length ? small("Check before paying: " + d.join("; ") + ".", "small check") : null),
+      el("div", { className: "v" }, el("strong", { textContent: count(a.views) }), small(` views a post`), small(`${count(10 ** a.lo)} to ${count(10 ** a.hi)} likely`)),
+      el("div", { className: "cost" }, el("strong", { textContent: rupees(a.cost) }), small(plural(a.posts, "post")))),
+    el("div", { className: "why" },
       el("p", { textContent: (a.insisted ? "You asked for this creator. " : "") + why(a, data, true) }),
-      rangeBar(a, max),
-      el("span", { className: "small", textContent: `Likely between ${count(10 ** a.lo)} and ${count(10 ** a.hi)} views a post` }),
-      d.length ? el("p", { className: a.c.check.length ? "check" : "small", textContent: (a.c.check.length ? "Check before paying: " : "Less sure because ") + d.join("; ") + "." }) : null,
+      el("p", { textContent: `Their usual post gets ${count(10 ** a.c.usual)} views. ${langName[a.c.lang] || "Titles in " + titled(a.c.lang)}.` }),
+      d.length && !a.c.check.length ? el("p", { textContent: "Less sure because " + d.join("; ") + "." }) : null,
       el("div", { className: "card-act" }, ask("Why", `Why creator ${a.c.id}?`), ask("Drop", `Drop creator ${a.c.id}`))));
 }
 // A card button is the same as typing it. Where the reply bar is not pinned, focus follows the answer.
@@ -1296,44 +1343,59 @@ function startOver() {
   return button;
 }
 
-function draw(note) {
+// What to do after approving, in a form that can be pasted into a sheet.
+function terms(p) {
+  const rows = [["Creator", "Posts", "Price", "Views to beat"],
+    ...p.chosen.map(a => [`Creator ${a.c.id}`, String(a.posts), rupees(a.cost), count(10 ** a.lo)])];
+  const copy = el("button", { type: "button", className: "quiet", textContent: "Copy the table", onclick: async () => {
+    try { await navigator.clipboard.writeText(rows.map(r => r.join("\t")).join("\n")); copy.textContent = "Copied"; }
+    catch { copy.textContent = "Couldn't copy, so select the table instead"; }
+  } });
+  const tr = (cells, tag) => el("tr", {}, ...cells.map(textContent => el(tag, { textContent })));
+  return [el("table", {}, el("thead", {}, tr(rows[0], "th")), el("tbody", {}, ...rows.slice(1).map(r => tr(r, "td")))),
+    el("p", { className: "small", textContent: "Prices are simulated. Views to beat is the low end of my range for one post, three months after it." }), copy];
+}
+
+function draw(note, undoable) {
   const p = plan, memo = $("#memo");
   const kids = [];
-  if (note) kids.push(el("p", { className: "changed", textContent: note }));
-  kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}” Budget now: ${rupees(p.brief.budget)}.` }));
+  $("#goal-line").replaceChildren(el("span", { textContent: p.brief.goal, title: p.brief.goal }), el("span", { textContent: ` · ${rupees(p.brief.budget)}` }));
+  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note }),
+    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: `No creator in my data fits all of these limits: ${limits(p.brief)}. Loosen one and I will plan again.` }));
   } else {
-    const changed = agents(p);
-    kids.push(el("h1", { tabIndex: -1, textContent: `Count on at least ${count(p.total.lo)} views (a 9 in 10 chance). The middle estimate is ${count(p.total.mid)}.` }),
-      el("p", { textContent: `Back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}.` }),
-      el("p", { textContent: `Eight times in ten I'd expect the total to land between ${count(p.total.lo)} and ${count(p.total.hi)}, three months after each post.` }),
-      el("p", { textContent: `My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.` }),
-      el("div", { className: "top-act" }, ...(approved ? [el("strong", { textContent: "Approved." }), el("a", { href: "#done", textContent: "See the next steps" })]
-        : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])),
-      el("p", { className: "small", textContent: assumptions(p) + " Correct me below if that's wrong." }));
+    const changed = agents(p), strong = textContent => el("strong", { textContent });
+    kids.push(el("h1", { tabIndex: -1, className: "figure" }, el("span", { textContent: "Count on at least, 9 times in 10 " }), strong(`${count(p.total.lo)} views`)),
+      el("p", { className: "sub" }, "Middle estimate ", strong(count(p.total.mid)), " · ", strong(rupees(p.spent)), " across ", strong(plural(p.chosen.length, "creator"))),
+      el("div", { className: "top-act" }, ...(approved ? [strong("Approved."), el("a", { href: "#done", textContent: "See the next steps" })]
+        : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])));
     // The strip is a picture only: narrow segments are too small to press, so the links are in the list below it.
     const strip = el("div", { className: "strip", ariaHidden: "true" });
+    const most = Math.max(...p.chosen.map(a => a.cost));
     p.chosen.forEach(a => {
-      const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}`, textContent: a.cost / p.brief.budget > 0.07 ? a.c.id : "" });
-      s.style.flex = `${a.cost} 1 0`; strip.append(s);
+      const s = el("i", { title: `Creator ${a.c.id}: ${rupees(a.cost)}` });
+      s.style.flex = `${a.cost} 1 0`;
+      // Darker means more money, so equal payments look equal and no shade reads as a category.
+      s.style.background = `color-mix(in srgb, var(--link) ${Math.round(25 + 75 * a.cost / most)}%, var(--bg))`;
+      strip.append(s);
     });
-    if (p.left > 0) { const h = el("span", { className: "held", textContent: p.left / p.brief.budget > 0.12 ? "held back" : "" }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
-    kids.push(strip, el("details", { className: "small" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
+    if (p.left > 0) { const h = el("i", { className: "held", title: `Held back: ${rupees(p.left)}` }); h.style.flex = `${p.left} 1 0`; strip.append(h); }
+    kids.push(strip, el("details", { className: "split" }, el("summary", { textContent: `How the ${rupees(p.brief.budget)} is split` + (p.left > 0 ? `, with ${rupees(p.left)} left` : "") }),
       el("ul", {}, ...p.chosen.map(a => el("li", {}, el("a", { href: "#c" + a.c.id, textContent: `Creator ${a.c.id}` }), `: ${rupees(a.cost)}`)), p.left > 0 ? el("li", { textContent: `Held back: ${rupees(p.left)}` }) : null)));
-    const max = Math.max(...p.chosen.map(a => a.hi)) + 0.05;
-    kids.push(el("h2", { textContent: "Whom to pay, and why" }),
-      el("p", { className: "small", textContent: "Solid mark: my forecast. Bar: the likely range. Dashed line: their usual. Each step along the bar is a multiple, not an equal amount." }),
-      ...p.chosen.slice(0, p.chosen.length > 6 ? 5 : 6).map(a => pickCard(a, max)));
+    kids.push(el("h2", { className: "sr", textContent: "Whom to pay, and why" }),
+      ...p.chosen.slice(0, p.chosen.length > 6 ? 5 : 6).map(pickRow));
     if (p.chosen.length > 6) {
       const small = p.chosen.slice(5);
-      kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(a => pickCard(a, max))));
+      kids.push(el("details", { id: "rest" }, el("summary", { textContent: `${small.length} smaller picks, ${rupees(small.reduce((s, a) => s + a.cost, 0))} together` }), ...small.map(pickRow)));
     }
+    kids.push(el("p", { className: "small", textContent: assumptions(p) + " Correct me below if that's wrong." }));
     const ul = xs => el("ul", {}, ...xs.map(x => el("li", { textContent: x })));
     const clash = settled(p), lost = gaveUp(p), held = p.chosen.filter(a => !a.insisted && (a.doubtful || a.trend === "cooling")).length;
     kids.push(el("h2", { textContent: "How sure, and why" }),
-      ul([`Agents: each one's effect, found by planning again without it.`,
+      ul([`My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.`,
+        `About one time in ten I'd expect more than ${count(p.total.hi)} views in total, three months after each post.`,
         held ? `Disagreements: ${plural(held, "creator")} held back for unusual numbers or a cooling topic.` : `Disagreements: ${clash.length === 1 && clash[0].startsWith("Forecast") ? "none in this plan" : p.chosen.some(a => a.insisted && (a.doubtful || a.trend === "cooling")) ? "a doubt about a creator you asked for" : "a creator was left out over a doubt"}.`,
         `Given up: ${p.famous ? `Creator ${p.famous.c.id}, the best-known name you could afford` : lost.length ? "other creators and options" : "nothing notable"}.`,
         `Wrong if: the whole plan gets under ${count(p.total.lo)} views.`]),
@@ -1346,7 +1408,7 @@ function draw(note) {
         el("h2", { textContent: "What would prove me wrong" }), ul(wrong(p))));
     if (approved) kids.push(el("div", { className: "done", id: "done", tabIndex: -1 }, el("strong", { textContent: "Approved." }),
       el("p", { textContent: "Nothing has been sent or paid. Next:" }),
-      el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))),
+      el("ul", {}, ...nextSteps(p).map(t => el("li", { textContent: t }))), ...terms(p),
       el("div", { className: "act" }, el("button", { type: "button", textContent: "Print or save the plan", onclick: () => window.print() }),
         el("button", { type: "button", className: "quiet", textContent: "Undo approval", onclick: undo }), startOver())));
     else {
@@ -1361,7 +1423,7 @@ function draw(note) {
   }
   if (!p.chosen.length) kids.push(el("div", { className: "act" }, history.length ? el("button", { type: "button", textContent: "Undo last change", onclick: undo }) : null, startOver()));
   // Straight after the headline block, so a broken limit is never far down the page.
-  kids.splice(kids.findIndex(k => k?.tagName === "H1") + 1, 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
+  kids.splice(kids.findIndex(k => k?.tagName === "H1") + (p.chosen.length ? 2 : 1), 0, ...cautions(p).map(t => el("p", { className: "check", textContent: t })));
   memo.replaceChildren(...kids.filter(Boolean));
   chips();
   keep();
@@ -1383,7 +1445,7 @@ function chips() {
     ["Compare with the most followed"], ["Summarise this for my boss"], ["Smaller creators only"], ["How sure are you?"]].filter(Boolean);
   const list = [...new Map(all.map(x => [x[0], x])).values()].map(button), rest = list.slice(4);
   rest.forEach(b => { b.hidden = true; });
-  const more = el("button", { type: "button", textContent: "More questions", ariaExpanded: "false", onclick: () => {
+  const more = el("button", { type: "button", className: "more", textContent: "More questions", ariaExpanded: "false", onclick: () => {
     const open = more.ariaExpanded !== "true";
     more.ariaExpanded = String(open); more.textContent = open ? "Fewer questions" : "More questions";
     rest.forEach(b => { b.hidden = !open; });
@@ -1414,8 +1476,17 @@ function say(text, me) {
   $("#talk").append(p);
   $("#talk").tabIndex = 0; // keyboard scrolling; set once it has content, so there is no empty tab stop
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
+  if (me) earlier(false); else earlier($("#older").ariaExpanded === "true");
   p.scrollIntoView({ block: "nearest" });
 }
+
+// Only the latest exchange shows, so the reply area stays small; older ones open on request.
+function earlier(open) {
+  const all = [...$("#talk").children], from = all.map(p => p.className).lastIndexOf("me");
+  all.forEach((p, i) => { p.hidden = !open && i < from; });
+  Object.assign($("#older"), { hidden: from <= 0, ariaExpanded: String(open), textContent: open ? "Hide earlier replies" : "Show earlier replies" });
+}
+$("#older").addEventListener("click", () => earlier($("#older").ariaExpanded !== "true"));
 
 const and = xs => xs.length < 2 ? xs.join() : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 function compare(old, now, notes) {
@@ -1447,7 +1518,7 @@ function change(asked, said) {
   const lapsed = approved && signature(plan) !== signature(old);
   const withdrawn = lapsed ? " Your approval was withdrawn, so approve the plan again if you are happy with it." : "";
   if (lapsed) approved = false;
-  draw(compare(old, plan, notes) + withdrawn);
+  draw(compare(old, plan, notes) + withdrawn, true);
   if (fromMemo) focusHeadline();
   say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.${withdrawn}`);
   if (failed.length) say(failed.join(" "));
@@ -1548,7 +1619,7 @@ function act(r, text) {
       const mine = a.cost / (a.views * a.posts), all = plan.chosen.map(x => x.cost / (x.views * x.posts)).sort((x, y) => x - y), rank = all.filter(x => x < mine).length + 1;
       return say(`Creator ${r.id} costs ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, or ${each(mine)} for each likely view. That is ${rank === 1 ? "the best rate" : rank === all.length ? "the dearest rate" : `number ${rank} of ${all.length} for value`} in this plan. The price is simulated, so get a real quote. Say "drop creator ${r.id}" and I'll move the money.`);
     }
-    return say(explain(plan, a, data));
+    return say(explain(plan, a));
   }
   if (r.ask === "whatif") {
     if (!Object.keys(r.brief.topics).length) return say("That would leave nothing to plan with.");
@@ -1614,7 +1685,7 @@ function act(r, text) {
   if (r.ask === "howmuch") return say(`To what figure? It is ${rupees(plan.brief.budget)} now. Say, for example, "make it ${rupees(plan.brief.budget * 0.8)}" or "cut it by 20%".`);
   if (r.ask === "viewsplit") return say(`Likely views per post: ${plan.chosen.map(a => `Creator ${a.c.id} ${count(a.views)}`).join(", ")}. ${hits}`);
   if (r.ask === "languages") return say(`${r.names.map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")} creators are already allowed. This plan has ${plan.chosen.filter(a => r.names.includes(a.c.lang)).length || "none"}. Say "only ${r.names[0]}" if you want nobody else.`);
-  if (r.ask === "total") return say(`In total, ${sure(plan.total)}. Eight times in ten it should land between ${count(plan.total.lo)} and ${count(plan.total.hi)}. ${hits}`);
+  if (r.ask === "total") return say(`In total, ${sure(plan.total)}. About one time in ten it should pass ${count(plan.total.hi)}. ${hits}`);
   if (r.ask === "split") return say(`${plan.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)}${a.posts > 1 ? " for two posts" : ""}`).join(", ")}. That is ${rupees(plan.spent)} of ${rupees(plan.brief.budget)}, at simulated prices.`);
   if (r.ask === "engagement") return say("My data has views and followers, but no likes, comments or watch time, so I can't give an engagement rate. I do flag creators whose views look odd for their followers.");
   if (r.ask === "track") return say(`Compare each post's views with the range on this page. If Creator ${biggest().c.id}'s first post stays under ${count(10 ** biggest().lo)} after three months, my forecast for them was wrong. For sales, give each creator their own link or code.`);
@@ -1714,7 +1785,15 @@ function invalid(on) {
   for (const [k, v] of [["aria-invalid", "true"], ["aria-describedby", "error"]]) on ? $("#goal").setAttribute(k, v) : $("#goal").removeAttribute(k);
 }
 
+// Planning blocks the page for a moment, so say so and let it paint first.
 async function begin(text) {
+  const go = $("#draft");
+  if (go.disabled) return;
+  Object.assign(go, { disabled: true, textContent: "Drafting…" });
+  try { await new Promise(r => setTimeout(r, 30)); await draft(text); }
+  finally { Object.assign(go, { disabled: false, textContent: "Draft the plan" }); }
+}
+async function draft(text) {
   fail(""); invalid(false);
   begun = true; // a goal typed while creators.json loads wins over the saved plan
   try { await loaded; } catch { return noData(); }
@@ -1723,17 +1802,21 @@ async function begin(text) {
   hints.replaceChildren();
   if (q) {
     pending = { goal: b.goal, need: q.need };
+    Object.assign($("#said"), { textContent: `You said: “${b.goal}”`, hidden: !b.goal });
+    $("#examples").hidden = true;
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
-    if (q.need === "goal") {
-      const m = await meaning("products", b.goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
-      if (!m && pending?.goal === b.goal) fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
-      if (m && pending?.goal === b.goal) hints.replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
-    }
+    if (q.need === "goal") suggest(b.goal);
     return;
   }
   plan = makePlan(data, b);
   $("#start").hidden = true; $("#memo").hidden = false; $("#reply-form").hidden = false; $("#skip-reply").hidden = false;
   draw(); scrollTo(0, 0); focusHeadline();
+}
+async function suggest(goal) {
+  const m = await meaning("products", goal.replace(/[₹\d,.]+|\b(rs|inr|lakhs?|crores?|budget)\b/gi, " "));
+  if (pending?.goal !== goal) return;
+  if (!m) return fail("I couldn't load my sentence reader, so I can't suggest a product type. Say what it is in your own words.");
+  $("#hints").replaceChildren(...m.list.slice(0, 4).map(x => el("button", { type: "button", textContent: NAMES[x.name][0].toUpperCase() + NAMES[x.name].slice(1), onclick: () => begin(NAMES[x.name]) })));
 }
 // Bring back the saved plan. If it can't be read or planned, the start page stays.
 loaded.then(() => {
