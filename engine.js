@@ -317,27 +317,21 @@ export function verdict(p, first) {
   return out;
 }
 
-// "Why this creator?", and what their range means.
-export function explain(p, a, data) {
+// "Why this creator?": why chosen and what they cost beside the rest, kept short.
+export function explain(p, a) {
   const fit = p.brief.topics[a.topic], rate = x => x.cost / (x.views * x.posts);
-  const out = [`${a.insisted ? "You asked for this creator. " : ""}Creator ${a.c.id} is here to reach your buyers through ${NAMES[a.topic]}, which I judged a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal. About ${Math.round(a.share * 100)}% of their recent posts are about it.`];
-  if (a.reach < 1) out.push("Their titles suggest an audience outside your market, which counted against them.");
-  else if (p.brief.languages.length) out.push("They post in a language you asked for.");
-  else if (p.brief.market === "india") out.push("Their titles suggest an Indian audience, which is a guess.");
-  const others = p.chosen.filter(x => x.c.id !== a.c.id).map(rate).sort((x, y) => x - y);
-  out.push(`At a simulated ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, they cost ${each(rate(a))} for each likely view.` +
-    (others.length ? ` The other picks run from ${each(others[0])} to ${each(others.at(-1))}, and ${others.filter(x => x < rate(a)).length} of the ${others.length} are cheaper per view.` : ""));
-  const times = 10 ** a.width, usual = data.test.typical_range_times;
-  out.push(`The range, ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post, is where I expect a post to land eight times in ten, with ${count(a.views)} in the middle.`,
-    `The top is ${+times.toPrecision(2)} times the bottom, ${times > usual * 1.2 ? "wider than" : times < usual * 0.8 ? "narrower than" : "close to"} the ${Math.round(usual)} times that was typical in my tests. It is wide because posts differ a lot in views and I can't tell beforehand which will do well. I have ${a.c.n <= 6 ? "only " : ""}${a.c.n} earlier posts of theirs to go on.`);
-  if (a.trend === "cooling") out.push(a.insisted ? "Their topic has been cooling, so be careful. They have one post because you asked for them, and creators added that way get one." : "Their topic has been cooling, so I kept this to one post.");
+  const others = p.chosen.filter(x => x.c.id !== a.c.id).map(rate);
+  const out = [`${a.insisted ? "You asked for this creator. " : ""}Creator ${a.c.id} is here to reach your buyers through ${NAMES[a.topic]}, which I judged a ${fit >= 0.8 ? "strong" : fit >= 0.5 ? "fair" : "loose"} match to your goal (about ${Math.round(a.share * 100)}% of their recent posts)${a.reach < 1 ? ", though their titles suggest an audience outside your market" : ""}.`,
+    `At a simulated ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}, they cost ${each(rate(a))} for each likely view` +
+      (others.length ? `, and ${others.filter(x => x < rate(a)).length} of the other ${others.length} picks are cheaper per view.` : ".")];
   if (a.c.check.length) out.push(`Check before paying: ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
+  if (a.trend === "cooling") out.push(a.insisted ? "Their topic has been cooling, so be careful. They have one post because you asked for them, and creators added that way get one." : "Their topic has been cooling, so I kept this to one post.");
   return out.join(" ");
 }
 
 // What to do after approving, from the creators actually in the plan.
 export function nextSteps(p) {
-  const out = [`Get real quotes. My prices are simulated: ${p.chosen.map(a => `Creator ${a.c.id} ${rupees(a.cost)} for ${a.posts > 1 ? "two posts" : "one post"}`).join(", ")}.`];
+  const out = ["Get real quotes. My prices are simulated."];
   for (const a of flagged(p)) out.push(`Before paying Creator ${a.c.id}, check why ${a.c.check.map(([k, n]) => CHECKS[k](n)).join("; ")}.`);
   out.push("Ask each creator for their own audience report, and give each their own link or code.");
   const twice = p.chosen.filter(a => a.posts > 1);

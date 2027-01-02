@@ -10,30 +10,33 @@
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <a class="skip" href="#reply" id="skip-reply" hidden>Skip to the reply box</a>
+<header><b>Spend It Right</b><p id="goal-line"></p></header>
 <main id="main" tabindex="-1">
   <section id="start">
     <h1>Tell me what you are launching.</h1>
     <p class="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
     <form id="goal-form">
+      <p id="said" hidden></p>
+      <p id="ask" role="status" hidden></p>
+      <div id="hints"></div>
       <label class="sr" for="goal">Your goal and budget</label>
       <textarea id="goal" rows="3" placeholder="We are launching a sunscreen for college students and we have ₹10 lakh."></textarea>
-      <button type="submit">Draft the plan</button>
+      <div id="error" role="alert"></div>
+      <button type="submit" id="draft">Draft the plan</button>
     </form>
-    <p class="hint">Try: <button type="button" class="link" data-goal="We are launching a sunscreen for college students and we have ₹10 lakh.">sunscreen for students</button>
+    <p class="hint" id="examples">Try: <button type="button" class="link" data-goal="We are launching a sunscreen for college students and we have ₹10 lakh.">sunscreen for students</button>
       <button type="button" class="link" data-goal="Budget earbuds for gamers, ₹5 lakh, keep it safe.">earbuds for gamers</button>
       <button type="button" class="link" data-goal="A healthy snack for busy parents. We can spend ₹8 lakh.">snacks for parents</button></p>
-    <div id="error" role="alert"></div>
-    <p id="ask" role="status" hidden></p>
-    <div id="hints"></div>
   </section>
   <article id="memo" hidden></article>
 </main>
 <form id="reply-form" hidden>
+  <button type="button" id="older" aria-controls="talk" aria-expanded="false" hidden>Show earlier replies</button>
   <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
   <div id="chips" role="group" aria-label="Suggested replies" tabindex="-1"></div>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
-    <input id="reply" autocomplete="off" placeholder="Push back: cut the budget, drop someone, ask why">
+    <input id="reply" autocomplete="off" placeholder="Ask why, or change it">
     <button type="submit">Send</button>
   </div>
 </form>
