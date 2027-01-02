@@ -112,14 +112,16 @@ export function readGoal(text) {
 const SOME = `(?:${Object.values(TOPIC_WORDS).map(r => `(?:${r.source})`).join("|")})\\w*`, SEVERAL = `${SOME}(?:(?:\\s*[,&]|\\s+(?:and|or))\\s*${SOME})*`;
 const FOR_CREATORS = new RegExp(`\\b(?:${SEVERAL} (?:creators?|influencers?|youtubers?|channels?)|(?:creators?|influencers?) (?:who|that) (?:do|make|post) ${SEVERAL}|(?:focus(?:ing)? on|prefer(?:ably)?|stick(?:ing)? to) ${SEVERAL})\\b`, "gi");
 
+const BUDGET_ONLY = /^(?:\W|\d|(?:our|the|budget|is|it|its|we|have|can|spend|about|around|up|to|at|most|max(?:imum)?|only|total|rs|inr|lakhs?|lacs?|crores?|cr|k|l|thousand|million|rupees)(?![a-z]))*$/i;
 // The goal after answering a question. A different product given with the budget replaces the old one.
 export function answer(pending, text) {
   if (!pending) return readGoal(text);
   const rest = pending.need === "budget" ? text.replace(FOR_CREATORS, " ") : text, fresh = readGoal(rest), main = b => Object.keys(b.topics).filter(k => b.topics[k] === 1);
   const replaced = pending.need === "budget" && fresh.product && !main(fresh).some(k => main(readGoal(pending.goal)).includes(k));
   let b = replaced ? fresh : readGoal(pending.goal + ". " + rest);
-  if (!replaced) b.goal = `${pending.goal}. ${text}`.trim();      // the plan page quotes it
   if (pending.need === "budget") b.budget = money(text) || b.budget || money("₹" + text.replace(/[₹,\s]/g, ""));
+  // The plan page quotes the goal, so a reply that only names the budget is left off it.
+  if (!replaced) b.goal = pending.need === "budget" && b.budget && BUDGET_ONLY.test(text) ? pending.goal : `${pending.goal}. ${text}`.trim();
   if (rest !== text) b = { ...(readReply(text, b).brief || b), budget: b.budget };
   return b;
 }
@@ -127,7 +129,7 @@ export function answer(pending, text) {
 // A whole reply of yes or no to a pending suggestion. "okay but cut the budget" is neither.
 export function yesNo(text) {
   const t = text.trim();
-  if (/^((yes|ok|okay|sure|please|(and )?(do (it|that)|go ahead|go for it|go|add (them|her|him)( anyway)?|change (it|the plan)|show me that plan)|sounds good)\b[\s,.!]*)+$/i.test(t)) return "yes";
+  if (/^((yes|ok|okay|sure|please|(and )?(do (it|that)|go ahead|go for it|go|add (them|her|him)( anyway)?|change (it|the plan)|show me that plan|switch (to it|to that plan|the plan))|sounds good)\b[\s,.!]*)+$/i.test(t)) return "yes";
   return /^no(pe)?([\s,.!]+(no|thanks|thank you|keep (the|this) plan))*[\s.!]*$/i.test(t) ? "no" : null;
 }
 
@@ -146,6 +148,9 @@ const WONDER = /^(?:(?:and|so|but|also|hey|please|can you|could you),? )*(?:tell
 // `order` is the plan's creator numbers from the most to the least money, so "the second one" can be placed.
 function single(text, brief, order) {
   const r = understood(text, brief, order);
+  // Something the data can't separate is named, not answered with unrelated suggestions.
+  const cannot = r.unclear ? CANNOT.filter(([rx]) => rx.test(text.toLowerCase())).map(x => x[1]) : [];
+  if (cannot.length) return { ask: "cannot", names: cannot };
   // A question never changes the plan by itself: show what would happen, and let the manager choose.
   // So does a change that moves the budget more than threefold: it is likelier to be a misreading.
   // Asking me to check something is not an instruction to change it. Leave it to the second reader.
@@ -318,6 +323,13 @@ function understood(text, brief, order) {
   if (/(equal|same|evenly)/.test(t) && /(everyone|each|all|split|share|spread)/.test(t)) return { ask: "equal" };
   // "Nobody should get more than 1 lakh" caps what one creator is paid, not the budget.
   if (!ids.length && money(t) && /\bat most\b/.test(t) && ONE_CREATOR.test(typed)) { b.maxPay = money(t); return { brief: b, note: [`kept each creator to at most ₹${b.maxPay.toLocaleString("en-IN")}`] }; }
+  // A bare figure too big to be a number of creators is rupees: per creator after pay wording, otherwise the budget.
+  const figure = !ids.length && !money(t) && +(list(t).match(/\bat most (\d+)\b(?!\s*(?:%|percent|creators|people|names|influencers|views|viewers|followers|subscribers|subs))/)?.[1] || 0);
+  const rupeeCap = figure > MOST && figure;
+  if (rupeeCap && (ONE_CREATOR.test(typed) || /\b(pay|paid|gets?|receives?|earns?|each|apiece)\b/.test(typed))) {
+    b.maxPay = figure;
+    return { brief: b, note: [`kept each creator to at most ₹${figure.toLocaleString("en-IN")}`] };
+  }
   // "15 creators at ₹66,000 each": prices belong to the creators, so this is a ceiling on what any one of them gets.
   const each = !ids.length && /\b(each|apiece|(per|a|for every|for each) (creator|person|influencer))\b/.test(t) && !/views|per post/.test(t) && (money(t) || +(list(t).match(/\b\d{5,}\b/) || [0])[0]);
   if (each >= 10000 && each <= brief.budget * 0.3 && !/^(is|are|was|why|how|what)\b/.test(t) && /\b(change|adjust|set|pay|limit|cap|keep|reduce|lower|cut|shift|switch|move|consider|use|hire|make|need|want|give|go|try|at most|no more|max\w*|under|below)\b/.test(t)) {
@@ -338,7 +350,7 @@ function understood(text, brief, order) {
   if (!ids.length && !money(t) && /\b(adjust|change|set|alter)\b.*\bpayments?\b.*\b(per|each) creator/.test(t)) return { ask: "prices" };
   if (!ids.length && /\b(avoid|no|drop|remove|skip|exclude)\b.*\btopic\b/.test(t) && !topicsIn(t).length) return { ask: "topics" };
   if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && !/payment|\bpay\b|\bfee\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
-  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend)/.test(t)) return { ask: "why", id: ids[0], cost: true };
+  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend|fee)|\b(pay|spend|give)\b.*\b(less|at most)\b/.test(t)) return { ask: "pay", id: ids[0] };
   if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
   if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
   if (!ids.length) {
@@ -430,7 +442,7 @@ function understood(text, brief, order) {
   if (part && !money(text)) return { brief: { ...b, budget: Math.round(b.budget * part) }, note: ["changed the budget"] };
   // "5 lakh, not more" states the budget; it adds nothing.
   if (/\b(extra|more|additional|on top)\b/.test(t.replace(/\b(not|no|nothing) more\b/g, "")) && money(text) && !/^(cut|reduce)|\bto (rs\.?|₹)?\s*\d/.test(t)) return { brief: { ...b, budget: b.budget + money(text) }, note: ["added to the budget"] };
-  const amount = money(text), by = t.match(/(cut|reduce|increase|raise|lower)\b.*\bby\b|\b(add) (?:another|an extra|more|in)?\b/);
+  const amount = money(text) || rupeeCap || null, by = t.match(/(cut|reduce|increase|raise|lower)\b.*\bby\b|\b(add) (?:another|an extra|more|in)?\b/);
   const pct = t.match(/(\d+)\s*(%|percent)/);
   const more = t.match(/(\d+)\s*(?:%|percent) (more|extra|less|fewer)/);
   if (more) { b.budget = Math.round(b.budget * (1 + (/more|extra/.test(more[2]) ? 1 : -1) * more[1] / 100)); notes.push("changed the budget"); }
@@ -447,7 +459,7 @@ function understood(text, brief, order) {
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr\b|crore))/);
   const bare = t.match(/(?:down|up|cut it|raise it|reduce it|bring it|make it) to (\d{1,2}(?:\.\d)?)$/);
   if (bare && !amount) { b.budget = +bare[1] * 1e5; notes.push(`changed the budget to ${bare[1]} lakh`); }
-  if (few && !amount) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
+  if (few && !amount && !rupeeCap) { b.maxCreators = Math.max(1, Math.min(MOST, +few[1] || NUM[few[1]])); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/fewer (creators|people)|(reduce|cut|lower) (the )?number of creators|too many (creators|people|names)|too many$/.test(t)) { b.maxCreators = Math.max(1, Math.ceil(b.maxCreators / 2)); b.maxShare = Math.max(b.maxShare, 0.4); notes.push(`limited the plan to ${b.maxCreators} creators`); }
   else if (/more creators|spread|too few|(less|lower|smaller).*\b(per|each) creator|(per|each) creator\b.*(less|lower|smaller)/.test(t)) { b.maxCreators = 15; b.maxShare = 0.15; notes.push("spread the money over more creators"); }
   if (/\b(cut|reduce|lower|trim|increase|raise)\b.{0,12}\bbudget\b/.test(t) && !amount && !pct && !few && !bare && !topicsIn(t).length) return { ask: "howmuch" };
