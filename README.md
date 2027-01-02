@@ -5,7 +5,9 @@ creators to pay, how much, how many views to count on, what was given up and wha
 The manager pushes back in plain words and approves.
 
 The planner keeps your goal, changes and approval in your browser's local storage so a reload does not lose
-them. Start over erases them. Nothing you type is sent anywhere.
+them. Start over erases them. What you type is sent to a chat model on Cloudflare to be understood, with the
+plan's figures; the buttons are not. Without the model (`HOME` in `app/colleague.js` left empty, as in
+`preview.html`) nothing you type leaves the browser.
 
 Names are removed and creators are numbered,
 but someone with the source data could match the figures back to channels.
@@ -13,6 +15,11 @@ but someone with the source data could match the figures back to channels.
 Prototype for EnCode 2027. Planner: https://arnavkothari1.github.io/spend-it-right/
 Report: [report/report.pdf](report/report.pdf). Video: [report/video.mp4](report/video.mp4).
 Results are in [RESULTS.md](RESULTS.md); how it works is in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
+
+## The chat model
+`server/worker.js` is a Cloudflare Worker with a Workers AI binding named `AI`, on the free plan (a daily
+allowance, then errors and no charge). Put its address in `HOME`. It only answers pages on the addresses
+listed in it.
 
 ## Run the app
 Double-click `preview.html`, a one-file copy made by `python pipeline/bundle.py`. It leaves out the

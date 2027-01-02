@@ -83,6 +83,33 @@ test("typed start over brings the confirm buttons into view", async () => {
   await say("start over");
   assert.equal(scrolled.at(-1).className, "confirm");
 });
+// The chat model is stubbed: nothing here reaches the hosted server.
+const model = async (reply, run) => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => ({ ok: true, json: async () => reply(JSON.parse(o.body)) });
+  try { await run(); } finally { globalThis.fetch = real; }
+};
+test("the chat model gets the plan's facts, and its answer sets an earlier suggestion aside", async () => {
+  await say("should I wait?");
+  let sent;
+  await model(q => (sent = q, { commands: [], say: "That depends on your quotes." }), async () => {
+    assert.match(await say("hmm, not sure about this"), /depends on your quotes.*set my earlier suggestion aside/);
+  });
+  assert.match(sent.facts, /Goal: .*About one time in ten it passes.*I looked for creators/s);
+});
+test("an answer that arrives after a newer action is dropped", async () => {
+  let release;
+  const held = new Promise(r => { release = r; });
+  await model(() => held, async () => {
+    await say("purple elephants dancing");
+    find("#reply").value = "undo"; find("#reply-form").handlers.submit({ preventDefault() {} });
+    find("#talk").replaceChildren();
+    release({ commands: ["play it safer"], say: "Done that." });
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(find("#talk").kids.length, 0);
+    assert.equal(find("#busy").textContent, "");
+  });
+});
 // Last, because it leaves the plan empty.
 test("an empty plan names its limits and answers instead of failing", async () => {
   await say("only creators under 500 followers");

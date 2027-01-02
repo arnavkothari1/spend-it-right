@@ -10,6 +10,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from chat import forward
+
 HERE = Path(__file__).resolve().parent
 R = lambda n: json.loads((HERE.parent / f"results/{n}.json").read_text())
 ev, final, plan, lm, old, audit, trend = (R(n) for n in ("evaluation", "final_test", "final_plan_test", "llm_guess", "check_2024", "audit", "trends"))
@@ -56,7 +58,7 @@ def group(e, name):
 
 inside = [plan[s]["total_inside_80"] for s in plan]
 PAGE = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Spend It Right</title><style>
-@page{{size:A4;margin:17mm 18mm}}body{{font:10.4pt/1.47 Inter,sans-serif;color:#13242b;margin:0}}
+@page{{size:A4;margin:15mm 17mm}}body{{font:10.1pt/1.43 Inter,sans-serif;color:#13242b;margin:0}}
 h1{{font:400 25pt/1.15 Georgia,"Noto Serif","DejaVu Serif",serif;margin:0 0 4pt}}h2{{font:400 15pt/1.25 Georgia,"Noto Serif","DejaVu Serif",serif;margin:15pt 0 4pt;break-after:avoid}}
 p{{margin:5pt 0}}ul{{margin:4pt 0;padding-left:15pt}}li{{margin:2.5pt 0}}.lead{{font-size:12pt;color:#51646c}}a{{color:#0b5d6b}}
 table{{border-collapse:collapse;width:100%;margin:7pt 0;font-size:9.4pt;break-inside:avoid}}th,td{{text-align:left;padding:3.5pt 6pt 3.5pt 0;border-bottom:1px solid #cfd9dd;vertical-align:top}}th{{font-weight:600}}
@@ -77,15 +79,15 @@ img{{width:48%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <p style="break-after:avoid">The manager then pushes back in plain words. These are the planner's own replies to that plan, in order:</p>
 <table><tr><th style="width:30%">The manager says<th>The planner answers</tr>TALK</table>
 <p>One message can hold several requests, in English or simple Hinglish. When the data cannot answer, as with sales or viewers' gender, the planner says so. Asked why a creator was picked, it answers from that creator's own figures: why they were chosen and what they cost beside the other picks. The goal, changes and approval are saved in the manager's browser, so a reload keeps them until they start over. Approving sends and pays nothing; it lists the next steps.</p>
-<p><b>How it understands, and why there is no chat model.</b> The brief asks for a language model for understanding, reasoning and conversation. We use one for understanding only, and a small one. Rules, in English and simple Hinglish, read each message first. When they cannot place it, a sentence model in the browser (bge-small, about 50 MB) turns it into numbers, and a classifier we trained picks the likeliest meanings. The planner answers a question it is sure of and otherwise offers choices. For a product it cannot place, it suggests topics. This model writes no text, sets no figure and never changes the plan by itself.</p>
-<p>Code we wrote does the reasoning and holds the conversation. It weighs the three agents, splits the budget, asks for what is missing and fills written sentences with the plan's figures. A large chat model would likely have followed more ways of saying things and replied more naturally. It would also have needed a server and key, receiving the manager's words, or a far larger download. Its replies would likely be slower, and it could state a figure that came from nowhere, so every number would need checking. Since money is approved on these figures, we accepted the narrower understanding, and count its mistakes under Limits. We did use one outside the app: {lm["language_model_name"].split("/")[1]} guessed views as a comparison for our model, and wrote the replies we tested the planner on.</p>
+<p><b>How it understands and replies.</b> A chat model (gpt-oss-120b, an open model on Cloudflare's free plan) reads each typed message beside the plan's figures. It returns the changes or sums the manager wants, as fixed commands, and a short answer. Our code reads those commands with the same rules it uses for typed text, and does every sum. It throws away a command whose figures the manager did not give or see, and an answer that has a figure from neither the plan nor the message, claims to have acted, or offers what the planner cannot do. These checks are not proof: a real figure could still land in the wrong sentence.</p>
+<p>If the model fails, or the free daily allowance (roughly 100 to 150 messages) runs out, rules in English and simple Hinglish answer instead, helped by a small sentence model in the browser (bge-small) and a classifier we trained, and the planner offers choices when unsure. For a product the rules cannot place, the chat model suggests topics. What the manager types is then sent to Cloudflare, and the page says so. Outside the app, {lm["language_model_name"].split("/")[1]} guessed views as a comparison for our model, and wrote test messages.</p>
 
 <h2>Three agents, one answer</h2>
 <table><tr><th>Agent<th>What it works out<th>How it shapes the plan</tr>
 <tr><td>Influencer Intel<td>Our trained model. Forecasts a creator's next post on a topic, with an 80% range<td>Sets each creator's value, so the plan changes when a forecast changes</tr>
 <tr><td>Trend Scout<td>Whether a topic is growing, steady or cooling against its creators' usual views<td>Adds to the forecast only the share of a rise or fall that usually lasts. A cooling topic gets one post, not two</tr>
 <tr><td>Campaign Auditor<td>Whether the numbers look unusual (sudden follower jumps, lost views, odd views per follower), and whether recent posts suit the brand<td>A flag lowers the creator's value, allows one post, and caps them at 10% of the budget. A creator the manager insists on can pass that cap, and the plan says so. A loose match lowers their value, and topics to avoid rule them out</tr></table>
-<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. The page also shows what each agent changed. A flag is a reason to check, not an accusation. Every figure comes from the data, the model or a stated assumption. No language model writes the plan, so none can invent a number.</p>
+<p>When agents disagree, doubts limit how much is at stake rather than banning a creator, and the plan names each case. The page also shows what each agent changed. A flag is a reason to check, not an accusation. Every figure in the plan comes from the data, our model or a stated assumption. The chat model sets none of them.</p>
 
 <h2>Data</h2>
 <table><tr><th>Dataset<th>Used for<th>Timing</tr>
@@ -109,7 +111,7 @@ img{{width:48%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <figure>{plans_chart()}<figcaption>Views from our plans divided by views from other plans. Dots are typical results and lines are 95% intervals, on a doubling scale. Right of 1× is better for us.</figcaption></figure>
 <p>Our plans clearly beat the most-followed creators when prices depend on followers, alone or in part. When prices follow recent views, the lead is too small to be sure of. Against own averages, the lead is clear only when prices follow views, and it comes from allowing for big hits: once the own-average plan does the same, the two tie. So <b>the model has been shown to improve forecasts, but not spending beyond that simpler plan.</b> A plan's total landed inside its 80% range in {pct(min(inside))} to {pct(max(inside))} of trials.</p>
 <p><b>A second dataset.</b> On {old["creators"]} creators from 2024, with only the features both datasets share, the error was {old["model_mae"]:.3f} against {old["own_average_mae"]:.3f} for own average. That gain is too small to tell from chance. {pct(old["inside_80"])} of results landed inside the 80% range.</p>
-<p><b>The other two agents.</b> Only about {pct(trend["share_kept"])} of a topic's rise is left four weeks later (95% interval {pct(trend["share_kept_95"][0])} to {pct(trend["share_kept_95"][1])}), so the planner counts on only that share. In past months, it called the direction of the next four weeks correctly {pct(trend["same_direction"])} of the time. Creators with an auditor flag are harder to predict (error {audit["any"]["error"]:.3f} against {audit["none"]["error"]:.3f}), which supports staking less on them.</p>
+<p><b>The other two agents.</b> Only about {pct(trend["share_kept"])} of a topic's rise is left four weeks later (95% interval {pct(trend["share_kept_95"][0])} to {pct(trend["share_kept_95"][1])}), so the planner counts on only that share (measured on the largest 30% of moves, in the months it was fitted on). In past months, it called the direction of the next four weeks correctly {pct(trend["same_direction"])} of the time. Creators with an auditor flag are harder to predict (error {audit["any"]["error"]:.3f} against {audit["none"]["error"]:.3f}), which supports staking less on them.</p>
 
 <h2>Limits</h2><ul>
 <li><b>The final test is from the same source and the same year.</b> The new creators are mostly not Indian, because we already had every channel with Indian titles. September covers those. The language-model comparison used development data.</li>
@@ -120,7 +122,8 @@ img{{width:48%;box-sizing:border-box;border:1px solid #cfd9dd;border-radius:4px}
 <li><b>Some rules are judgement:</b> how topics suit products, the 10% cap, and a second post being worth 75% of the first. The spending test does not cover them.</li>
 <li><b>Audience country is guessed</b> from the language of titles.</li>
 <li><b>Creators can be traced.</b> Names are removed and creators are numbered, but someone with the source data could match the figures back to channels.</li>
-<li><b>It still misreads some replies.</b> On the last 60 replies we tested, written by a language model, it answered 31 properly, offered the right meaning as a button for 11, could not follow 9 and misread 9. Three of those 9 changed the plan, and we have fixed them since. The first 60 had 21, but the last four sets show no steady improvement. These scores were measured before our latest fixes to the reader, so they do not describe the current one. Hinglish is checked only on our own sentences. Every change is shown and can be undone.</li></ul>
+<li><b>The chat model gets some replies wrong.</b> On 60 new messages written by a language model, by our own reading it answered 47 properly, offered things the planner cannot do in 9 and was wrong in 4. We then tightened its instructions and our checks and re-ran those 13: 10 were fixed. Those fixes are not tested on new messages, answers can differ between runs, and Hinglish is checked only on our own sentences. Every change is shown and can be undone.</li>
+<li><b>The spending test uses a simpler planner than the app</b>, without the app's later rules and flags.</li></ul>
 <p>The repository's README shows how to reproduce every figure.</p></html>"""
 
 
@@ -135,6 +138,7 @@ def main():
             linux = "/usr/bin/google-chrome"
             b = p.chromium.launch(**({"executable_path": linux} if Path(linux).exists() else {"channel": "chrome"}))
             g = b.new_page(viewport={"width": 900, "height": 1000}, device_scale_factor=2, reduced_motion="reduce")
+            forward(g)
             g.goto("http://localhost:8123/")
             for text in ("We want to promote our new sunscreen to college students", "10 lakh"):
                 g.fill("#goal", text)
@@ -148,9 +152,11 @@ def main():
                          clip={"x": m["x"] - 16, "y": m["y"], "width": m["width"] + 32, "height": second["y"] - m["y"]})  # rows reach 12px past the column
             g.add_style_tag(content="#reply-form{visibility:visible!important}")
             talk = ""
-            for said in ("Why not this creator?", "no", "Should I wait?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
+            for said in ("My boss thinks this is a waste of money. What do I tell them?", "no", "Should I wait?", "no", "Cut the budget to ₹6,00,000", "Can we get 1 crore views?"):
+                g.evaluate("() => document.querySelectorAll('#talk p').forEach(p => p.dataset.old = 1)")
                 g.fill("#reply", said)
                 g.keyboard.press("Enter")
+                g.wait_for_function("() => document.querySelector('#talk p:not(.me):not([data-old])') && !busy.textContent")
                 g.wait_for_timeout(300)
                 answer = " ".join(g.locator(".changed p").all_text_contents()) if said.startswith("Cut") else g.locator("#talk p").last.inner_text()
                 talk += "" if said == "no" else f"<tr><td>{said}<td>{answer}</tr>"

@@ -43,10 +43,12 @@ def redraw(seed):
     """Log ratios averaged over trials; seed 0 uses the creators as they are."""
     d, r = pd.read_pickle(DATA / "test_predictions.pkl"), np.random.default_rng(seed)
     if seed:
-        d = d.iloc[np.unique(r.integers(0, len(d), len(d)))]
+        d = d.iloc[r.integers(0, len(d), len(d))]         # keep repeats: dropping them narrows the interval
     rows = []
     for _ in range(TRIALS * (10 if seed == 0 else 1)):
-        s = d.iloc[r.choice(len(d), POOL, replace=False)]
+        # 60 different creators; a redraw holds repeats, so draw extra and keep the first of each.
+        at = r.choice(len(d), POOL * 3 if seed else POOL, replace=False)
+        s = d.iloc[at[np.sort(np.unique(d.index.values[at], return_index=True)[1])[:POOL]]]
         for scheme in SCHEMES:
             t, picked = trial(s, scheme)
             lo, hi = total_range(picked, r) if seed == 0 else (0, 0)

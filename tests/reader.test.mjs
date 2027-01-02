@@ -16,6 +16,14 @@ test("goals in many words find a budget and a strongest topic", () => {
     assert.equal(b.budget, budget, text); assert.equal(b.topics[topic], 1, text); assert.equal(question(b), null, text);
   }
 });
+test("other ways to forbid, or to say who goes and who stays", () => {
+  assert.deepEqual(say("under no circumstances remove 0567").brief.without, []);
+  const r = say("0110 should stay but 0567 must go");
+  assert.deepEqual([r.brief.must, r.brief.without], [["0110"], ["0567"]]);
+  assert.equal(say("nobody below 50k followers").brief.minFollowers, 50000);
+  assert.equal(say("don't bother with a smaller round").ask, "declined");
+  assert.ok(!say("can we avoid dropping 0110 if we cut to 7 lakh").brief);
+});
 test("what the data cannot separate is admitted", () => {
   assert.ok(readGoal("serum for men, 10 lakh").cannot.length);
   assert.equal(readGoal("I want more downloads for my app, 5 lakh").aim, "downloads");

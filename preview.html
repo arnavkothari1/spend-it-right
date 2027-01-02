@@ -89,6 +89,7 @@ th{font-size:.82rem;font-weight:400;color:var(--soft)}
 /* The reply area floats: one slim row, plus the latest reply. About 30% of the screen, never so little that the reply vanishes. */
 #reply-form{position:sticky;bottom:12px;z-index:1;display:flex;flex-direction:column;gap:6px;width:min(760px,100% - 24px);max-height:max(30vh,13rem);max-height:max(30dvh,13rem);margin:16px auto 0;padding:7px;background:var(--fill);border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 40px #0000001f}
 #reply-form:focus-within{border-color:var(--link)}
+#busy{flex:none;margin:0;padding:0 12px}#busy:empty{position:absolute}
 #older{align-self:center;flex:none;background:none;color:var(--link);font-size:.8rem;padding:0 .6rem}
 #talk{flex:0 1 auto;min-height:0;overflow:auto;padding:0 12px;font-size:.92rem}#talk:empty{display:none}#talk:not(:empty){min-height:4rem}
 #talk p{margin:.2rem 0 .5rem}#talk .me{color:var(--soft);text-align:right}
@@ -154,6 +155,7 @@ footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);fo
 <form id="reply-form" hidden>
   <button type="button" id="older" aria-controls="talk" aria-expanded="false" hidden>Show earlier replies</button>
   <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
+  <p id="busy" role="status" class="small"></p>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
     <input id="reply" autocomplete="off" placeholder="Ask why, or change it">
@@ -772,6 +774,7 @@ const ASKING = /^(why|how|who|what|which|when|where|(isn|aren|can|couldn|shouldn
 // Returns nothing when the words are not negated, or when the ordinary rules read them correctly.
 function refused(t, brief, order, ids, said) {
   const no = { ask: "declined", said };
+  if (/\b(don't|do not|no need to) bother\b/.test(t)) return no;
   if (/\b(drop|remove|cut|exclude|skip|lose|get rid of)\b.*\b(every(one|body|thing)|all|anyone)\b.*\b(except|but|apart from|other than|besides)\b/.test(t)) return no;
   const verb = !ASKING.test(t) && t.match(NEGATED)?.[1];
   if (!verb) return;
@@ -843,11 +846,19 @@ const CONSENT = /\b(?:don'?t|do not|wouldn'?t|would not) mind (?:if (?:you|we|th
 const PLAIN = { dropp: "drop", remov: "remove", cutt: "cut", skipp: "skip", exclud: "exclude", replac: "replace", swapp: "swap", los: "lose" };
 const consented = text => text.search(CONSENT) < 0 ? text : text.replace(CONSENT, "").replace(/\b(dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b/gi, (_, v) => PLAIN[v.toLowerCase()]);
 
+// Other ways to forbid something, or to say who goes and who stays, put into the words the rules below read.
+const ID = "((?:creator )?\\d{4})", MUST = "(?:really )?(?:must|should|has to|have to|needs to|can|gets to)";
+const PHRASES = [[/\b(?:under|in) no (?:circumstances?|case)(?: (?:should|must|can) (?:we|you))?|\bon no account(?: (?:should|must|can) (?:we|you))?/gi, "never"],
+  [/\bavoid (dropp|remov|cutt|skipp|exclud|replac|swapp|los)ing\b/gi, (_, v) => `not ${PLAIN[v.toLowerCase()]}`],
+  [new RegExp(`\\b${ID} ${MUST} (?:go|leave)\\b`, "gi"), "drop $1"], [new RegExp(`\\b${ID} ${MUST} (?:stay|remain)\\b`, "gi"), "keep $1"],
+  [/\bstop (?:paying|using|backing)(?= (?:creator )?\d{4}\b)/gi, "drop"]];
+const phrased = text => PHRASES.reduce((t, [rx, to]) => t.replace(rx, to), text);
+
 // Returns one reading, as before, or for a message with several parts:
 // { brief, note } for the changes together, `asks` for the questions, `missed` for what was not acted on.
 function readReply(text, brief, order = []) {
   // "Do not, under any circumstances, drop 0110": the aside must not part the "not" from its verb.
-  text = consented(text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1"));
+  text = phrased(consented(text.replace(/[’‘]/g, "'").replace(new RegExp(`(\\b${NEVER}),[^,.;!?]*,`, "gi"), "$1")));
   const parts = clauses(text), finish = r => {
     if (r.brief && !r.ask) { const asked = (r.asks || []).map(a => a.id), m = [...(r.missed || []), ...overlooked((r.asks || []).reduce((s, a) => a.said ? s.replace(a.said, "") : s, text), brief, r.brief, order, (r.asks || []).some(a => a.ask === "languages")).filter(x => !asked.includes(x.slice(8)) && !(r.missed || []).some(y => y.toLowerCase().includes(x.toLowerCase().replace("creator ", ""))))]; if (m.length) r.missed = m; }
     return r;
@@ -1025,7 +1036,7 @@ function understood(text, brief, order) {
   }
   const crowd = amounts(list(t));
   if (crowd && /follower|subscriber|subs|fan/.test(crowd[0])) {
-    const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
+    const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators|nobody|no[ -]?one|\bnone\b/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
     if (under) { b.maxFollowers = n; b.minFollowers = null; } else { b.minFollowers = n; b.maxFollowers = null; }
     return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers?|subscribers?|subs|fans?)$/, "")} followers`] };
   }
@@ -1187,11 +1198,75 @@ function load(store) {
 
 return { forget, save, load };
 })();
+const colleague = (() => {
+// Talks to the chat model (server/worker.js) and checks what comes back. The model reads the message and words an
+// answer. It can't set a figure: its changes are re-read by the page's own rules, and an answer with a number or
+// creator that is not in the plan or the message is thrown away.
+const { NAMES } = engine;
+const HOME = "";      // the worker's address; empty means the planner runs without the chat model
+
+const UNIT = { crores: "crore", cr: "crore", lakhs: "lakh", lacs: "lakh", lac: "lakh", l: "lakh", percent: "%" };
+const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+// Every figure in a text, with its unit, so that "8 lakh" does not vouch for "8 crore".
+const figures = t => [...t.toLowerCase().replace(/(\d),(?=\d)/g, "$1").matchAll(/(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lacs?|l\b|k\b|thousand|million|percent|%)?/g)]
+  .map(([, n, u = ""]) => `${/^0\d{3}$/.test(n) ? n : +n} ${UNIT[u] || u}`.trim());
+const rupees = f => { const [n, u] = f.split(" "); return String(Math.round(+n * ({ crore: 1e7, lakh: 1e5, k: 1e3, thousand: 1e3, million: 1e6 }[u] || 1))); };
+
+// Is every figure in `said` also in the sources? Plain sums of money may be written either way: 6 lakh or 600000.
+function grounded(said, ...sources) {
+  const all = sources.join("\n"), known = new Set(figures(all));
+  for (const f of [...known]) known.add(rupees(f));
+  for (const [w, n] of Object.entries(WORDS)) if (new RegExp(`\\b${w}\\b`, "i").test(all)) known.add(String(n));
+  return figures(said).every(f => known.has(f) || / (crore|lakh|k|thousand|million)$/.test(f) && known.has(rupees(f)));
+}
+
+// Offers to do what the page cannot, or claims about results that cannot exist yet.
+const OFFERS = /^(?:sure|got it|will)\b|\b(?:I|we)(?:'ll| will| can) (?:also )?(?:add|include|draft|note|set (?:up|a)|shift|track|review|write|schedule|prepare|create)\b|\b(?:were|was) observed\b|\badjust the channel mix\b|\blet me\b|\bwere (?:actually )?seen\b|\bwe could (?:consider )?add(?:ing)? creators on\b/i;
+const PROMISES = /\b(?:I|we)(?:'ve| have|'ll| will| just)? (?:now )?(?:changed|cut|dropped|removed|added|raised|updated|adjusted|approved|sent|paid|contacted|swapped|replaced|change|drop|remove|add|update|send|pay|contact|approve)\b/i;
+// What may be used from a reply: commands whose figures come from the manager, and an answer whose figures come from the plan.
+function checked(got, text, facts, talk = []) {
+  const said = talk.map(x => x.text).join("\n");
+  const commands = (Array.isArray(got?.commands) ? got.commands : []).filter(c => typeof c === "string" && c.length < 90).slice(0, 6);
+  // "Half" may be written as 50%. A creator number the manager typed must be the one acted on, not a look-alike.
+  const half = /\b(?:half|aadha)\b/i.test(text) ? "50%" : "";
+  if (commands.some(c => !grounded(c, text, said, facts, half))) return null;
+  const typed = [...text.matchAll(/(?<!(?:₹|\brs\.?)\s?|[\d,.])\d{4}(?![,.]?\d|\s*(?:rupees|rs\b))/gi)].map(m => m[0]);
+  const acted = commands.map(c => c.match(/^(?:drop|add|keep|replace|why not|what if) creator (\d{4})/i)?.[1]).filter(Boolean);
+  if (typed.length && acted.length && !acted.some(id => typed.includes(id))) return null;
+  const answer = typeof got?.say === "string" ? got.say.trim().slice(0, 700) : "";
+  const say = answer && grounded(answer, facts, text) && !PROMISES.test(answer) && !OFFERS.test(answer) ? answer : "";
+  return commands.length || say ? { asking: got.asking === true, commands, say } : null;
+}
+
+// A goal the rules can't place: topics by name only, with weights that are ours.
+function goalFrom(got) {
+  const real = xs => (Array.isArray(xs) ? xs : []).filter(k => k !== "any" && Object.hasOwn(NAMES, k));
+  const strong = real(got?.strong).slice(0, 2), avoid = real(got?.avoid);
+  if (!got?.product || !strong.length) return null;
+  const topics = {};
+  real(got.fair).slice(0, 3).forEach(k => { topics[k] = 0.5; });
+  strong.forEach(k => { topics[k] = 1; });
+  avoid.forEach(k => { delete topics[k]; });
+  return Object.keys(topics).length ? { topics, avoid } : null;
+}
+
+// Null on any failure, so the page falls back to its own rules.
+async function ask(body, wait = 12000, home = HOME) {
+  if (!home) return null;
+  try {
+    const r = await fetch(home, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(wait) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+return { HOME, figures, grounded, checked, goalFrom, ask };
+})();
 const app = (() => {
 const { INDIAN, influence, makePlan, whyNot, mostFollowed, budgetFor, chance, expect, why, options, doubts, smallest, honest, rupees, each, count, cautions, firstRound, verdict, explain, nextSteps, NAMES } = engine;
 const { meaning, wake } = understand;
 const { answer, readReply, question, yesNo } = reader;
 const { save, load, forget } = saved;
+const { HOME, ask: askModel, checked, figures, goalFrom } = colleague;
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -1212,7 +1287,7 @@ const storage = () => { try { return localStorage; } catch { return null; } };
 const signature = p => p.chosen.map(a => `${a.c.id}:${a.cost}`).join();
 function keep() {
   const ok = save(storage(), { brief: plan.brief, history: history.slice(-20).map(p => p.brief), approved, signature: signature(plan) });
-  $("#kept").textContent = ok ? "Your goal, your changes and any approval are saved in this browser only, until you start over. Nothing you type is sent anywhere."
+  $("#kept").textContent = ok ? "Your goal, your changes and any approval are saved in this browser only, until you start over. " + (HOME ? "What you type is sent to a chat model on Cloudflare to be read and answered. We don't store it." : "Nothing you type is sent anywhere.")
     : "This browser would not let me save your plan, so a reload will lose it.";
 }
 
@@ -1555,6 +1630,7 @@ const now = () => plan.chosen.length ? `Now ${rupees(plan.spent)}: ${sure(plan.t
 function accept() { const id = offer; offer = null; change({ ...plan.brief, must: [...plan.brief.must, id] }, [`added Creator ${id} because you asked`]); }
 // Undo takes back the approval first, then earlier changes.
 function undo() {
+  newer();
   const fromMemo = focusIn("#memo");
   offer = idea = null;
   if (approved) {
@@ -1568,6 +1644,7 @@ function undo() {
   if (fromMemo) showHeadline(); // after say(), which scrolls to the reply on short screens
 }
 function approve() {
+  newer();
   if (!plan.chosen.length) return say("There is nothing to approve yet.");
   const fromMemo = focusIn("#memo");
   approved = true; idea = offer = null; draw(); say("Approved. Nothing has been sent or paid.");
@@ -1577,7 +1654,7 @@ function approve() {
 
 function reply(text, quiet) {
   if (!text.trim()) return;
-  if (!quiet) say(text, true);
+  if (!quiet) { newer(); say(text, true); }
   if (guessed) chips(); // "Is it one of these?" belongs to the message before
   // Only a whole yes or no answers a pending offer or idea. Anything else drops it and is read normally.
   const said = yesNo(text), waiting = offer || idea;
@@ -1602,6 +1679,56 @@ function reply(text, quiet) {
 // Questions that can be answered when no creator fits. The rest would judge a plan that isn't there.
 const NO_PLAN_NEEDED = new Set([undefined, "whatif", "declined", "approvelater", "dollars", "howmuch", "toosmall", "platform", "unknown", "cannot",
   "engagement", "names", "prices", "sales", "content", "deal", "when", "newproduct", "range", "assumptions", "expensive", "restart", "undo"]);
+
+// Everything the chat model may draw on: the plan in the page's own words and figures.
+function facts() {
+  const p = plan, b = p.brief;
+  return [`Goal: ${b.goal}`, `Budget: ${rupees(b.budget)}. Spent: ${rupees(p.spent)}. Left: ${rupees(p.left)}. Creators in the plan: ${p.chosen.length}.`,
+    `The whole plan: ${sure(p.total)}. About one time in ten it passes ${count(p.total.hi)} views, three months after each post.`,
+    assumptions(p), ...p.chosen.map(a => `Creator ${a.c.id}: paid ${rupees(a.cost)} for ${plural(a.posts, "post")}, ${count(a.c.followers)} followers, ${langName[a.c.lang] || a.c.lang}. ${why(a, data)} Likely range ${count(10 ** a.lo)} to ${count(10 ** a.hi)} views a post. ${a.c.check.length ? "Check before paying: " : doubts(a).length ? "Less sure: " : ""}${doubts(a).join("; ")}`),
+    ...(p.chosen.length ? [...agents(p).map(([n, w]) => `${n}: ${w}`), ...gaveUp(p), ...wrong(p)] : []), ...cautions(p),
+    "All prices are simulated. Nobody has been contacted or paid. Creators are real YouTube channels shown by number only.",
+    "Not in the data: sales, gender, age, location, likes, comments, watch time, what a creator charges, other platforms, content or scripts."].join("\n");
+}
+
+const talked = [];
+let turn = 0;
+// Whatever the manager does next makes an answer still on its way out of date.
+const newer = () => { turn++; $("#busy").textContent = ""; };
+// A typed message. The chat model reads it; the rules carry it out, and read it themselves if the model can't be used.
+async function hear(text) {
+  if (!text.trim()) return;
+  const exact = readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), simple = (offer || idea) && yesNo(text) || exact.approve || ["undo", "restart", "approvelater"].includes(exact.ask)
+    // A short question that our own sums answer exactly needs no chat model.
+    || ["wait", "target", "whynot", "flop", "riskiest"].includes(exact.ask) && !exact.asks && !exact.missed && text.trim().split(/\s+/).length <= 7;
+  if (!HOME || simple) return reply(text);
+  say(text, true);
+  const mine = ++turn, seen = plan, known = facts(), slow = setTimeout(() => { if (mine === turn) $("#busy").textContent = "Thinking it over…"; }, 500);
+  const got = checked(await askModel({ kind: "reply", text, facts: known, talk: talked }), text, known, talked.filter(x => x.me));
+  clearTimeout(slow);
+  if (mine === turn) $("#busy").textContent = "";
+  // A newer message or a changed plan makes this answer out of date.
+  if (mine !== turn || seen !== plan) return;
+  talked.push({ me: true, text });
+  const order = plan.chosen.map(a => a.c.id), read = got?.commands.map(c => readReply(c, plan.brief, order)) || [];
+  if (!got || read.some(r => r.unclear || r.missed || r.approve)) return reply(text, true);
+  const waiting = offer || idea, before = plan;
+  offer = idea = null; chips();
+  const changes = got.commands.filter((_, i) => read[i].brief), sums = read.filter(r => r.ask);
+  const r = changes.length ? readReply(changes.join(". "), plan.brief, order) : null;
+  if (r && !r.brief) return reply(text, true);
+  const whatif = r && (got.asking || r.ask === "whatif");
+  // After a change, figures in the answer would describe the old plan.
+  const answer = got.say && (!r || !figures(got.say.replace(/creators? \d{4}/gi, "")).length) ? got.say : "";
+  const tell = () => { if (answer) { say(answer); talked.push({ text: answer }); } };
+  // The answer goes above anything that ends in a question, so the question stays beside its Yes and No.
+  if (!r || whatif) tell();
+  if (r) act({ brief: r.brief, note: r.note, ...(whatif ? { ask: "whatif" } : {}) }, text);
+  sums.forEach(r => act(r, text));
+  if (r && !whatif) tell();
+  if (!answer && !r && !sums.length) return reply(text, true);
+  if (waiting && plan === before && !offer && !idea) say("I've set my earlier suggestion aside, and it changed nothing. Ask again if you want it.");
+}
 
 function act(r, text) {
   // Several things in one message: make the changes, answer each question, then admit what was left out.
@@ -1821,11 +1948,21 @@ async function draft(text) {
   fail(""); invalid(false);
   begun = true; // a goal typed while creators.json loads wins over the saved plan
   try { await loaded; } catch { return noData(); }
-  const b = answer(pending, text);
+  let b = answer(pending, text), hint = null;
+  // A product the rules don't know: the chat model names the topics its buyers watch. The budget is always read by the rules.
+  if (HOME && !b.understood) {
+    $("#ask").textContent = "One moment, I'm working out who would buy that."; $("#ask").hidden = false;
+    for (const id of ["#title", "#lead", "#examples"]) $(id).hidden = true; // the wait is the heading, as a question would be
+    const got = pending?.hint || goalFrom(await askModel({ kind: "goal", text: b.goal }));
+    hint = got;
+    if (plan) return;
+    $("#ask").hidden = true;
+    if (got) b = { ...b, topics: { ...b.topics, ...got.topics }, avoid: [...new Set([...b.avoid, ...got.avoid])], understood: true };
+  }
   const q = question(b, b.understood && b.budget && smallest(data, b) || undefined), ask = $("#ask"), hints = $("#hints");
   hints.replaceChildren();
   if (q) {
-    pending = { goal: b.goal, need: q.need };
+    pending = { goal: b.goal, need: q.need, hint };
     Object.assign($("#said"), { textContent: `You said: “${b.goal}”`, hidden: !b.goal });
     for (const id of ["#title", "#lead", "#examples"]) $(id).hidden = true;
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
@@ -1861,7 +1998,7 @@ $("#goal-form").addEventListener("submit", e => { e.preventDefault();
 $("#goal").addEventListener("input", () => { if ($("#goal").ariaInvalid && $("#goal").value.trim()) { fail(""); invalid(false); } });
 $("#goal").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#goal-form").requestSubmit(); } });
 document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { pending = null; begin(b.dataset.goal); }));
-$("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; reply(t); });
+$("#reply-form").addEventListener("submit", e => { e.preventDefault(); const t = $("#reply").value; $("#reply").value = ""; hear(t); });
 // On a computer, fetch the reader early. On a phone, wait until a sentence needs it: it is a 50 MB download.
 if (matchMedia("(pointer: fine)").matches && !navigator.connection?.saveData) loaded.then(() => setTimeout(() => wake().catch(() => {}), 1500), () => {});
 // Keyboard focus must not end up behind the pinned reply bar.
