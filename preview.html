@@ -27,7 +27,10 @@ button:hover{filter:brightness(1.1)}button:disabled{cursor:progress;opacity:.65}
 .quiet,#chips button,#hints button{background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .quiet:hover,#chips button:hover,#hints button:hover{filter:brightness(.97)}
 .link{background:none;color:var(--link);padding:.2rem .1rem;white-space:normal;text-decoration:underline;text-underline-offset:3px}
-summary{cursor:pointer}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+/* One drawn chevron for everything that opens. */
+.who h3::after,summary:not(.pick>summary)::after{content:"";display:inline-block;width:.38em;height:.38em;margin-left:.6em;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-.22em) rotate(45deg)}
+.pick[open] h3::after,details[open]>summary:not(.pick>summary)::after{transform:rotate(225deg)}
 .skip{position:absolute;left:8px;top:-9rem;z-index:2;background:var(--bg);padding:.5rem .8rem;border-radius:8px}.skip:focus{top:8px}
 
 header{display:flex;align-items:baseline;gap:24px;min-height:52px;padding:14px clamp(20px,3vw,40px);border-bottom:1px solid var(--line)}
@@ -38,11 +41,11 @@ header b{white-space:nowrap;letter-spacing:-.01em}
 #start{max-width:640px;margin:0 auto;padding:11vh 0 3rem;text-align:center}
 .lead{font-size:1.2rem;color:var(--soft);margin:.9rem auto 0}
 #goal-form{display:grid;gap:.8rem;justify-items:center;margin:2rem 0 1rem}
-textarea{width:100%;background:var(--bg);border:1px solid var(--edge);border-radius:22px;padding:1rem 1.3rem;resize:vertical}
-#said{color:var(--soft);margin:0;justify-self:start;text-align:left}
-#ask{font-size:1.3rem;font-weight:600;margin:0;justify-self:start;text-align:left}
-#hints{display:flex;flex-wrap:wrap;gap:.4rem;justify-self:start}#hints:empty{display:none}
-#error:empty{display:none}#error{color:var(--bad);justify-self:start;text-align:left}
+textarea{width:100%;background:var(--bg);border:1px solid var(--edge);border-radius:22px;padding:1rem 1.3rem;resize:none}
+#said{color:var(--soft);margin:0}
+#ask{font-size:clamp(1.5rem,3.5vw,2rem);line-height:1.2}
+#hints{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}#hints:empty{display:none}
+#error:empty{display:none}#error{color:var(--bad)}
 .hint{color:var(--soft);font-size:.92rem}.hint .link{margin:0 .35rem}
 
 #memo{padding:48px 0 24px}
@@ -54,48 +57,45 @@ textarea{width:100%;background:var(--bg);border:1px solid var(--edge);border-rad
 .top-act button{padding:.75rem 1.8rem}
 #memo>.check{text-align:center;max-width:60ch;margin:.8rem auto 0}
 #memo>h1:not(.figure){margin:1.5rem 0 1rem}#memo>h1:not(.figure)~p{text-align:center;margin-inline:auto;max-width:60ch}#memo>h1:not(.figure)~.act{justify-content:center}
-.changed{display:flex;align-items:center;gap:1rem;justify-content:space-between;background:var(--fill);border-radius:18px;padding:.7rem 1.1rem;margin:-20px 0 2rem;font-size:.94rem}
-.changed p{margin:0}
+.changed{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem;border-bottom:1px solid var(--line);padding-bottom:.8rem;margin:-24px 0 2rem;font-size:.92rem}
+.changed>p{flex:1 1 20rem;margin:0}.changed button{padding:.35rem 1rem}.changed details{flex-basis:100%;color:var(--soft)}
 
 .strip{display:flex;gap:3px;height:14px;border-radius:8px;overflow:hidden}
 .strip i{min-width:6px;transition:flex-grow .5s cubic-bezier(.16,1,.3,1)}
-.strip .held{background:repeating-linear-gradient(135deg,var(--edge) 0 1.5px,transparent 1.5px 5px)}
+.strip .held{background:var(--line)}
 .split{color:var(--soft);font-size:.86rem;margin:.5rem 0 1.1rem}.split summary{padding:.2rem 0}
 .split li a{display:inline-block;min-width:24px;min-height:24px}
 
-.pick{border-top:1px solid var(--line);scroll-margin-top:12px}
-.pick summary{display:grid;grid-template-columns:minmax(0,1fr) 11rem 9rem;grid-template-areas:"who v cost";gap:.2rem 1rem;align-items:center;padding:13px 4px;list-style:none}
-.pick summary::-webkit-details-marker{display:none}
-.pick summary:hover,.pick[open] summary,.pick:target,.pick.about{background:var(--fill)}
+.pick{border-top:1px solid var(--line);scroll-margin-top:12px;margin:0 -12px}
+.pick summary{display:grid;grid-template-columns:minmax(0,1fr) 11rem 9rem;grid-template-areas:"who v cost";gap:.2rem 1rem;align-items:center;padding:13px 12px}
+.pick:not([open]) summary:hover,.pick[open],.pick:target{background:var(--fill)}
 .pick.about{background:color-mix(in srgb,var(--link) 9%,var(--bg))}
 .who{grid-area:who}.v{grid-area:v}.cost{grid-area:cost;text-align:right}
-.who h3::after{content:"";display:inline-block;width:.38em;height:.38em;margin-left:.6em;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-.22em) rotate(45deg)}
-.pick[open] h3::after{transform:rotate(225deg)}
 .pick summary .small{display:block;line-height:1.35}.pick summary .v .small:first-of-type{display:inline}
 .v strong{font-weight:400}.cost strong{font-weight:600}
-.why{padding:.4rem 4px 1.1rem;max-width:65ch;font-size:.95rem}
+.why{padding:.2rem 12px 1.1rem;max-width:65ch;font-size:.95rem}
 .card-act{display:flex;gap:.5rem;margin-top:.7rem}.card-act button{padding:.3rem 1.1rem;font-size:.9rem}
-#rest>summary,#sure>summary{padding:1rem 4px;border-top:1px solid var(--line);font-weight:600}
+#rest>summary,#sure>summary{padding:1rem 0;border-top:1px solid var(--line);font-weight:600}
 #sure{border-bottom:1px solid var(--line)}#sure>ul:last-child{margin-bottom:1.2rem}
 #memo>ul,#sure ul{max-width:70ch}
 .first{margin-top:1.8rem}
 .act{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.8rem;align-items:center}
 .confirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.7rem;scroll-margin:24px}.confirm p{flex-basis:100%;margin:0}
-.done{border-top:1px solid var(--ink);padding-top:1.2rem;margin-top:2.4rem}
+.done{border-top:1px solid var(--ink);padding-top:1.2rem;margin-top:2.4rem;scroll-margin-top:16px}
 table{width:100%;border-collapse:collapse;margin:1.2rem 0 .3rem;font-size:.95rem}
 th,td{text-align:right;padding:.6rem 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
 th{font-size:.82rem;font-weight:400;color:var(--soft)}
 
-/* The reply area floats, and never takes more than 30% of the screen. */
-#reply-form{position:sticky;bottom:12px;z-index:1;display:flex;flex-direction:column;gap:6px;width:min(720px,100% - 24px);max-height:30vh;max-height:30dvh;margin:16px auto 0;padding:8px;background:var(--fill);border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 40px #0000001f}
+/* The reply area floats: one slim row, plus the latest reply. About 30% of the screen, never so little that the reply vanishes. */
+#reply-form{position:sticky;bottom:12px;z-index:1;display:flex;flex-direction:column;gap:6px;width:min(760px,100% - 24px);max-height:max(30vh,13rem);max-height:max(30dvh,13rem);margin:16px auto 0;padding:7px;background:var(--fill);border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 40px #0000001f}
 #reply-form:focus-within{border-color:var(--link)}
 #older{align-self:center;flex:none;background:none;color:var(--link);font-size:.8rem;padding:0 .6rem}
-#talk{flex:0 1 auto;min-height:0;overflow:auto;padding:0 12px;font-size:.92rem}#talk:empty{display:none}
+#talk{flex:0 1 auto;min-height:0;overflow:auto;padding:0 12px;font-size:.92rem}#talk:empty{display:none}#talk:not(:empty){min-height:4rem}
 #talk p{margin:.2rem 0 .5rem}#talk .me{color:var(--soft);text-align:right}
-#chips{flex:none;display:flex;flex-wrap:wrap;gap:6px;max-height:5.4rem;overflow:auto;padding:3px}#chips:empty{display:none}
-#chips button,#hints button{background:var(--bg);font-size:.86rem;padding:.35rem .85rem}
-#reply-form .row{flex:none;display:flex;gap:6px}
-#reply{flex:1;min-width:0;background:none;border:0;border-radius:999px;padding:.55rem 1rem}
+#reply-form .row{flex:none;display:flex;align-items:center;gap:6px}
+#reply{flex:1 0 13rem;min-width:0;background:none;border:0;border-radius:999px;padding:.55rem 1rem}
+#chips{flex:0 1 auto;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 22px 4px 4px;mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}#chips:empty{display:none}
+#chips button,#hints button{flex:none;background:var(--bg);font-size:.86rem;padding:.35rem .85rem}
 ::placeholder{color:var(--soft)}
 
 footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);font-size:.8rem;text-wrap:pretty}
@@ -104,16 +104,18 @@ footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);fo
   #memo{padding-top:28px}.figure span{font-size:1rem}.sub{font-size:1.05rem}.top-act{margin:1.1rem 0 1.6rem}
   .pick summary{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who cost" "v v";align-items:start}
   .pick summary .v .small{display:inline}.pick summary .v .small:last-child::before{content:" · "}
-  .changed{flex-direction:column;align-items:flex-start;margin-top:-10px}
-  #chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  header{flex-wrap:wrap;gap:2px}#goal-line{flex-basis:100%;display:block;white-space:normal}
+  .changed{margin-top:-8px}.changed>p{flex-basis:100%}
+  #reply-form .row{flex-wrap:wrap}#chips{order:-1;flex:1 0 100%}#reply{flex:1 1 0}
   th,td{font-size:.86rem}
 }
 /* High zoom leaves too little height to pin the reply bar over the page. */
 @media(max-height:500px){#reply-form{position:static;max-height:none}#talk{max-height:50vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{:root{color-scheme:light;--bg:#fff;--fill:#fff;--ink:#000;--soft:#555;--line:#ccc}
+@media print{:root{color-scheme:light;--bg:#fff;--fill:#fff;--ink:#000;--soft:#555;--line:#ccc;--edge:#86868b;--link:#0a5cd8;--bad:#a8321a}
   #reply-form,.act,.top-act,.card-act,#older,.skip,.done button,.changed button{display:none!important}
-  #goal-line{white-space:normal}.pick{break-inside:avoid}}
+  #goal-line{display:block;white-space:normal;text-align:right}.pick{break-inside:avoid}
+  .strip{margin-top:24px;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -122,11 +124,11 @@ footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);fo
 <header><b>Spend It Right</b><p id="goal-line"></p></header>
 <main id="main" tabindex="-1">
   <section id="start">
-    <h1>Tell me what you are launching.</h1>
-    <p class="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
+    <h1 id="title">Tell me what you are launching.</h1>
+    <p class="lead" id="lead">Say it the way you would to a colleague. I'll work out whom to pay, how much, and what to expect.</p>
     <form id="goal-form">
       <p id="said" hidden></p>
-      <p id="ask" role="status" hidden></p>
+      <div role="status"><h1 id="ask" hidden></h1></div>
       <div id="hints"></div>
       <label class="sr" for="goal">Your goal and budget</label>
       <textarea id="goal" rows="3" placeholder="We are launching a sunscreen for college students and we have ₹10 lakh."></textarea>
@@ -142,10 +144,10 @@ footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);fo
 <form id="reply-form" hidden>
   <button type="button" id="older" aria-controls="talk" aria-expanded="false" hidden>Show earlier replies</button>
   <div id="talk" role="log" aria-live="polite" aria-label="Replies"></div>
-  <div id="chips" role="group" aria-label="Suggested replies" tabindex="-1"></div>
   <div class="row">
     <label class="sr" for="reply">Push back on the plan</label>
     <input id="reply" autocomplete="off" placeholder="Ask why, or change it">
+    <div id="chips" role="group" aria-label="Suggested replies" tabindex="-1"></div>
     <button type="submit">Send</button>
   </div>
 </form>
@@ -633,7 +635,7 @@ const MOST = 40;      // creators in one plan
 const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
-const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers|subscribers|subs|likes|people|impressions|downloads|users|customers|orders)";
+const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers?|subscribers?|subs|fans?|likes|people|impressions|downloads|users|customers|orders)";
 // Digits without commas, number words before a unit, and "10-15 lakh" read as its upper end.
 const list = s => s.replace(/,/g, "").replace(/\b(half) a (crore|lakh|million)/g, "0.5 $2").replace(/\ban? (crore|lakh|million)/g, "1 $1")
   .replace(new RegExp(`\\b(${Object.keys(NUM).sort((a, b) => b.length - a.length).join("|")})(?= (?:crore|lakh|lac|thousand|million))`, "g"), w => NUM[w])
@@ -808,7 +810,7 @@ const asked = (was, now) => /\?\s*$|\bkya\b.*\b(sakt|chahiye)/i.test(was) && !/\
 const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:i wonder|i'?m wondering|never\b|don'?t\b|do not\b|without\b|drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
 function clauses(text) {
   const out = [];
-  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)/i)) {
+  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)|(?<=\d|\blakhs?|\bcrores?|\bless)\s+(?=without creator\b)/i)) {
     const c = raw.trim();
     if (!c) continue;
     if (out.length && !STARTS.test(c) && !isHinglish(c)) out[out.length - 1] += `, ${c}`; else out.push(c);
@@ -903,9 +905,9 @@ function understood(text, brief, order) {
   // "Nobody should get more than 1 lakh" caps what one creator is paid, not the budget.
   if (!ids.length && money(t) && /\bat most\b/.test(t) && ONE_CREATOR.test(typed)) { b.maxPay = money(t); return { brief: b, note: [`kept each creator to at most ₹${b.maxPay.toLocaleString("en-IN")}`] }; }
   // A bare figure too big to be a number of creators is rupees: per creator after pay wording, otherwise the budget.
-  const figure = !ids.length && !money(t) && +(list(t).match(/\bat most (\d+)\b(?!\s*(?:%|percent|creators|people|names|influencers|views|viewers|followers|subscribers|subs))/)?.[1] || 0);
+  const figure = !ids.length && !money(t) && +(list(t).match(/\bat most (\d+)\b(?!\s*(?:%|percent|creators|people|names|influencers|views|viewers|followers?|subscribers?|subs|fans?|likes))/)?.[1] || 0);
   const rupeeCap = figure > MOST && figure;
-  if (rupeeCap && (ONE_CREATOR.test(typed) || /\b(pay|paid|gets?|receives?|earns?|each|apiece)\b/.test(typed))) {
+  if (rupeeCap && (ONE_CREATOR.test(typed) || /\b(pay|paid|gets?|receives?|earns?|each|apiece)\b/.test(typed.replace(/\b(we|i)\b(?: \w+){0,3}? pay\b/, "")) /* "we can pay" is the whole budget */)) {
     b.maxPay = figure;
     return { brief: b, note: [`kept each creator to at most ₹${figure.toLocaleString("en-IN")}`] };
   }
@@ -929,7 +931,7 @@ function understood(text, brief, order) {
   if (!ids.length && !money(t) && /\b(adjust|change|set|alter)\b.*\bpayments?\b.*\b(per|each) creator/.test(t)) return { ask: "prices" };
   if (!ids.length && /\b(avoid|no|drop|remove|skip|exclude)\b.*\btopic\b/.test(t) && !topicsIn(t).length) return { ask: "topics" };
   if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && !/payment|\bpay\b|\bfee\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
-  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend|fee)|\b(pay|spend|give)\b.*\b(less|at most)\b/.test(t)) return { ask: "pay", id: ids[0] };
+  if (ids.length && !/\b(without|drop|remove)\b/.test(t) && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend|fee)|\b(pay|spend|give)\b.*\b(less|at most)\b/.test(t)) return { ask: "pay", id: ids[0] };
   if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
   if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
   if (!ids.length) {
@@ -1012,10 +1014,10 @@ function understood(text, brief, order) {
     return notes.length ? { brief: b, note: notes } : { ask: "why", id: ids[0] };
   }
   const crowd = amounts(list(t));
-  if (crowd && /followers|subscribers|subs/.test(crowd[0])) {
+  if (crowd && /follower|subscriber|subs|fan/.test(crowd[0])) {
     const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
     if (under) { b.maxFollowers = n; b.minFollowers = null; } else { b.minFollowers = n; b.maxFollowers = null; }
-    return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers|subscribers|subs)$/, "")} followers`] };
+    return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers?|subscribers?|subs|fans?)$/, "")} followers`] };
   }
   const part = /\bhal(f|ve)\b/.test(t) ? 0.5 : /\bdouble\b|\btwice\b/.test(t) ? 2 : /\btriple\b/.test(t) ? 3 : /\bquarter\b/.test(t) ? 0.25 : null;
   if (part && !money(text)) return { brief: { ...b, budget: Math.round(b.budget * part) }, note: ["changed the budget"] };
@@ -1032,7 +1034,7 @@ function understood(text, brief, order) {
   } else if (amount && /\b(cut|reduce|lower|trim|save)\b/.test(t) && !/\bto\b/.test(t)) { b.budget = Math.max(0, b.budget - amount); notes.push("cut the budget"); }
   else if (amount && /\bat most\b/.test(t)) { b.budget = Math.min(amount, b.budget); notes.push(`kept the budget to at most ₹${b.budget.toLocaleString("en-IN")}`); }
   else if (amount) { notes.push(amount === b.budget ? "kept the budget as it is" : "changed the budget"); b.budget = amount; }
-  const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
+  const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?!\d|\s*(?:likes|fans?|followers?|subscribers?|subs|views?)\b)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
     || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr\b|crore))/);
@@ -1360,8 +1362,9 @@ function draw(note, undoable) {
   const p = plan, memo = $("#memo");
   const kids = [];
   $("#goal-line").replaceChildren(el("span", { textContent: p.brief.goal, title: p.brief.goal }), el("span", { textContent: ` · ${rupees(p.brief.budget)}` }));
-  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note }),
-    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null));
+  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note.text || note }),
+    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null,
+    note.who ? el("details", {}, el("summary", { textContent: note.count }), el("p", { textContent: note.who })) : null));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: `No creator in my data fits all of these limits: ${limits(p.brief)}. Loosen one and I will plan again.` }));
@@ -1478,6 +1481,8 @@ function say(text, me) {
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
   if (me) earlier(false); else earlier($("#older").ariaExpanded === "true");
   p.scrollIntoView({ block: "nearest" });
+  // A question must be readable beside its Yes and No, so show where it ends.
+  if (!me && text.endsWith("?")) $("#talk").scrollTop = $("#talk").scrollHeight;
 }
 
 // Only the latest exchange shows, so the reply area stays small; older ones open on request.
@@ -1486,19 +1491,27 @@ function earlier(open) {
   all.forEach((p, i) => { p.hidden = !open && i < from; });
   Object.assign($("#older"), { hidden: from <= 0, ariaExpanded: String(open), textContent: open ? "Hide earlier replies" : "Show earlier replies" });
 }
+// A mouse wheel moves along the one row of suggestions.
+$("#chips").addEventListener("wheel", e => {
+  const row = $("#chips");
+  if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  e.preventDefault(); row.scrollLeft += e.deltaY;
+}, { passive: false });
 $("#older").addEventListener("click", () => earlier($("#older").ariaExpanded !== "true"));
 
 const and = xs => xs.length < 2 ? xs.join() : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 function compare(old, now, notes) {
   const a = new Set(old.chosen.map(x => x.c.id)), b = new Set(now.chosen.map(x => x.c.id));
   const gone = [...a].filter(x => !b.has(x)), came = [...b].filter(x => !a.has(x));
-  const s = [`I ${and(notes)}.`];
-  s.push(old.spent === now.spent && old.total.mid === now.total.mid ? "The plan stays the same."
-    : `Spend went from ${rupees(old.spent)} to ${rupees(now.spent)}. The views to count on (9 in 10) went from ${count(old.total.lo)} to ${count(now.total.lo)}, and the middle estimate from ${count(old.total.mid)} to ${count(now.total.mid)}.`);
-  if (gone.length) s.push(`Out: ${gone.map(x => "Creator " + x).join(", ")}.`);
-  if (came.length) s.push(`In: ${came.map(x => "Creator " + x).join(", ")}.`);
-  if (!gone.length && !came.length) { if (old.spent !== now.spent) s.push("Same creators, different amounts."); };
-  return s.join(" ");
+  // One line of figures; who moved is a click away.
+  const figure = (label, was, is) => was === is ? `${label} unchanged at ${is}.` : `${label} ${was} → ${is}.`;
+  const same = old.spent === now.spent && old.total.mid === now.total.mid;
+  const text = [`I ${and(notes)}.`, ...(same ? ["The plan stays the same."] : [figure("Spend", rupees(old.spent), rupees(now.spent)),
+    figure("Views to count on (9 in 10)", count(old.total.lo), count(now.total.lo)), figure("Middle estimate", count(old.total.mid), count(now.total.mid))])];
+  if (!gone.length && !came.length && old.spent !== now.spent) text.push("Same creators, different amounts.");
+  const list = (label, ids) => ids.length ? `${label}: ${ids.map(x => "Creator " + x).join(", ")}.` : "";
+  return { text: text.join(" "), who: [list("Out", gone), list("In", came)].filter(Boolean).join(" "),
+    count: [gone.length && `${gone.length} out`, came.length && `${came.length} in`].filter(Boolean).join(", ") };
 }
 
 const tooSmall = brief => {
@@ -1518,7 +1531,8 @@ function change(asked, said) {
   const lapsed = approved && signature(plan) !== signature(old);
   const withdrawn = lapsed ? " Your approval was withdrawn, so approve the plan again if you are happy with it." : "";
   if (lapsed) approved = false;
-  draw(compare(old, plan, notes) + withdrawn, true);
+  const diff = compare(old, plan, notes);
+  draw({ ...diff, text: diff.text + withdrawn }, true);
   if (fromMemo) focusHeadline();
   say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.${withdrawn}`);
   if (failed.length) say(failed.join(" "));
@@ -1547,8 +1561,8 @@ function approve() {
   if (!plan.chosen.length) return say("There is nothing to approve yet.");
   const fromMemo = focusIn("#memo");
   approved = true; idea = offer = null; draw(); say("Approved. Nothing has been sent or paid.");
-  $(".done").scrollIntoView({ block: "center" });
-  if (fromMemo) $(".done button").focus({ preventScroll: true });
+  $(".done").scrollIntoView({ block: "start" }); // the next steps start at the top, clear of the reply bar
+  if (fromMemo) $(".done").focus({ preventScroll: true });
 }
 
 function reply(text, quiet) {
@@ -1803,7 +1817,7 @@ async function draft(text) {
   if (q) {
     pending = { goal: b.goal, need: q.need };
     Object.assign($("#said"), { textContent: `You said: “${b.goal}”`, hidden: !b.goal });
-    $("#examples").hidden = true;
+    for (const id of ["#title", "#lead", "#examples"]) $(id).hidden = true;
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
     if (q.need === "goal") suggest(b.goal);
     return;

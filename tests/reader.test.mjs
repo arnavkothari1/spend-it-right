@@ -300,3 +300,23 @@ test("the quoted goal keeps the words as typed", () => {
 test("'not more' sets the budget and adds nothing", () => {
   for (const t of ["We have 5 lakh, not more", "We have 5 lakh, no more"]) assert.equal(say(t).brief.budget, 5e5, t);
 });
+
+test("a count of fans, likes or followers is never the budget or a head count", () => {
+  for (const t of ["at most 500000 fans", "at most 600000 likes", "at most 500000 follower"]) {
+    const b = say(t).brief;
+    assert.deepEqual([b?.budget ?? 1e6, b?.maxPay ?? null, b?.maxCreators ?? 10], [1e6, null, 10], t);
+  }
+});
+
+test("what we can pay is the whole budget, not a cap on one creator", () => {
+  const b = say("we can pay at most 500000").brief;
+  assert.deepEqual([b.budget, b.maxPay], [5e5, null]);
+  assert.equal(say("pay nobody more than 50000").brief.maxPay, 5e4);
+});
+
+test("spending less without a creator is not about that creator's pay", () => {
+  const b = say("spend at most 5 lakh without creator 0012").brief;
+  assert.deepEqual([b.budget, b.without], [5e5, ["0012"]]);
+  assert.deepEqual(say("spend less without creator 0012").brief.without, ["0012"]);
+  assert.equal(say("pay creator 0110 less").ask, "pay");
+});
