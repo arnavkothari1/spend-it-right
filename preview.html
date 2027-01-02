@@ -97,6 +97,16 @@ th{font-size:.82rem;font-weight:400;color:var(--soft)}
 #chips{flex:0 1 auto;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 22px 4px 4px;mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}#chips:empty{display:none}
 #chips button,#hints button{flex:none;background:var(--bg);font-size:.86rem;padding:.35rem .85rem}
 ::placeholder{color:var(--soft)}
+/* Wider than a phone, only whole suggestions show: those that don't fit wrap out of sight, and "More questions" leads to all of them. */
+@media(min-width:561px){
+  #chips{flex:99 1 0;flex-wrap:wrap;justify-content:flex-end;overflow:hidden;padding:4px;mask-image:none}
+  #reply{flex-basis:12rem}
+  #chips .more{order:-1}
+  #chips:has(.more[aria-expanded=false]){max-height:calc(2rem + 8px)}
+  #reply-form:has(.more[aria-expanded=true]){max-height:none}
+  .row:has(.more[aria-expanded=true]){flex-wrap:wrap}
+  #chips:has(.more[aria-expanded=true]){order:-1;flex-basis:100%;justify-content:flex-start}
+}
 
 footer{max-width:920px;margin:0 auto;padding:28px 20px 32px;color:var(--soft);font-size:.8rem;text-wrap:pretty}
 
