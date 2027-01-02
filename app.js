@@ -182,8 +182,9 @@ function draw(note, undoable) {
   const p = plan, memo = $("#memo");
   const kids = [];
   $("#goal-line").replaceChildren(el("span", { textContent: p.brief.goal, title: p.brief.goal }), el("span", { textContent: ` · ${rupees(p.brief.budget)}` }));
-  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note }),
-    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null));
+  if (note) kids.push(el("div", { className: "changed" }, el("p", { textContent: note.text || note }),
+    undoable && !approved && p.chosen.length ? el("button", { type: "button", className: "quiet", textContent: "Undo this change", onclick: undo }) : null,
+    note.who ? el("details", {}, el("summary", { textContent: note.count }), el("p", { textContent: note.who })) : null));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
       el("p", { textContent: `No creator in my data fits all of these limits: ${limits(p.brief)}. Loosen one and I will plan again.` }));
@@ -300,6 +301,8 @@ function say(text, me) {
   while ($("#talk").children.length > 6) $("#talk").firstChild.remove();
   if (me) earlier(false); else earlier($("#older").ariaExpanded === "true");
   p.scrollIntoView({ block: "nearest" });
+  // A question must be readable beside its Yes and No, so show where it ends.
+  if (!me && text.endsWith("?")) $("#talk").scrollTop = $("#talk").scrollHeight;
 }
 
 // Only the latest exchange shows, so the reply area stays small; older ones open on request.
@@ -308,19 +311,27 @@ function earlier(open) {
   all.forEach((p, i) => { p.hidden = !open && i < from; });
   Object.assign($("#older"), { hidden: from <= 0, ariaExpanded: String(open), textContent: open ? "Hide earlier replies" : "Show earlier replies" });
 }
+// A mouse wheel moves along the one row of suggestions.
+$("#chips").addEventListener("wheel", e => {
+  const row = $("#chips");
+  if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  e.preventDefault(); row.scrollLeft += e.deltaY;
+}, { passive: false });
 $("#older").addEventListener("click", () => earlier($("#older").ariaExpanded !== "true"));
 
 const and = xs => xs.length < 2 ? xs.join() : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 function compare(old, now, notes) {
   const a = new Set(old.chosen.map(x => x.c.id)), b = new Set(now.chosen.map(x => x.c.id));
   const gone = [...a].filter(x => !b.has(x)), came = [...b].filter(x => !a.has(x));
-  const s = [`I ${and(notes)}.`];
-  s.push(old.spent === now.spent && old.total.mid === now.total.mid ? "The plan stays the same."
-    : `Spend went from ${rupees(old.spent)} to ${rupees(now.spent)}. The views to count on (9 in 10) went from ${count(old.total.lo)} to ${count(now.total.lo)}, and the middle estimate from ${count(old.total.mid)} to ${count(now.total.mid)}.`);
-  if (gone.length) s.push(`Out: ${gone.map(x => "Creator " + x).join(", ")}.`);
-  if (came.length) s.push(`In: ${came.map(x => "Creator " + x).join(", ")}.`);
-  if (!gone.length && !came.length) { if (old.spent !== now.spent) s.push("Same creators, different amounts."); };
-  return s.join(" ");
+  // One line of figures; who moved is a click away.
+  const figure = (label, was, is) => was === is ? `${label} unchanged at ${is}.` : `${label} ${was} → ${is}.`;
+  const same = old.spent === now.spent && old.total.mid === now.total.mid;
+  const text = [`I ${and(notes)}.`, ...(same ? ["The plan stays the same."] : [figure("Spend", rupees(old.spent), rupees(now.spent)),
+    figure("Views to count on (9 in 10)", count(old.total.lo), count(now.total.lo)), figure("Middle estimate", count(old.total.mid), count(now.total.mid))])];
+  if (!gone.length && !came.length && old.spent !== now.spent) text.push("Same creators, different amounts.");
+  const list = (label, ids) => ids.length ? `${label}: ${ids.map(x => "Creator " + x).join(", ")}.` : "";
+  return { text: text.join(" "), who: [list("Out", gone), list("In", came)].filter(Boolean).join(" "),
+    count: [gone.length && `${gone.length} out`, came.length && `${came.length} in`].filter(Boolean).join(", ") };
 }
 
 const tooSmall = brief => {
@@ -340,7 +351,8 @@ function change(asked, said) {
   const lapsed = approved && signature(plan) !== signature(old);
   const withdrawn = lapsed ? " Your approval was withdrawn, so approve the plan again if you are happy with it." : "";
   if (lapsed) approved = false;
-  draw(compare(old, plan, notes) + withdrawn, true);
+  const diff = compare(old, plan, notes);
+  draw({ ...diff, text: diff.text + withdrawn }, true);
   if (fromMemo) focusHeadline();
   say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.${withdrawn}`);
   if (failed.length) say(failed.join(" "));
@@ -369,8 +381,8 @@ function approve() {
   if (!plan.chosen.length) return say("There is nothing to approve yet.");
   const fromMemo = focusIn("#memo");
   approved = true; idea = offer = null; draw(); say("Approved. Nothing has been sent or paid.");
-  $(".done").scrollIntoView({ block: "center" });
-  if (fromMemo) $(".done button").focus({ preventScroll: true });
+  $(".done").scrollIntoView({ block: "start" }); // the next steps start at the top, clear of the reply bar
+  if (fromMemo) $(".done").focus({ preventScroll: true });
 }
 
 function reply(text, quiet) {
@@ -625,7 +637,7 @@ async function draft(text) {
   if (q) {
     pending = { goal: b.goal, need: q.need };
     Object.assign($("#said"), { textContent: `You said: “${b.goal}”`, hidden: !b.goal });
-    $("#examples").hidden = true;
+    for (const id of ["#title", "#lead", "#examples"]) $(id).hidden = true;
     ask.textContent = q.text; ask.hidden = false; $("#goal").value = ""; $("#goal").placeholder = "Your answer"; $("#goal").focus();
     if (q.need === "goal") suggest(b.goal);
     return;

@@ -54,7 +54,7 @@ const MOST = 40;      // creators in one plan
 const AIMS = /\b(sales?|orders?|downloads?|installs?|sign.?ups?|leads?|customers|bookings?|conversions?|roi|return on|revenue)\b/;
 const LANGS = ["hindi", "bengali", "telugu", "tamil", "malayalam", "punjabi", "gujarati", "kannada", "english"];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
-const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers|subscribers|subs|likes|people|impressions|downloads|users|customers|orders)";
+const COUNTED = "(?:total |more |expected )?(?:views?|viewers|followers?|subscribers?|subs|fans?|likes|people|impressions|downloads|users|customers|orders)";
 // Digits without commas, number words before a unit, and "10-15 lakh" read as its upper end.
 const list = s => s.replace(/,/g, "").replace(/\b(half) a (crore|lakh|million)/g, "0.5 $2").replace(/\ban? (crore|lakh|million)/g, "1 $1")
   .replace(new RegExp(`\\b(${Object.keys(NUM).sort((a, b) => b.length - a.length).join("|")})(?= (?:crore|lakh|lac|thousand|million))`, "g"), w => NUM[w])
@@ -229,7 +229,7 @@ const asked = (was, now) => /\?\s*$|\bkya\b.*\b(sakt|chahiye)/i.test(was) && !/\
 const STARTS = /^(?:please |also |then |maybe |just |but |so |and )*(?:i wonder|i'?m wondering|never\b|don'?t\b|do not\b|without\b|drop|ask (?:them |him |her |for |to |every)|request|offer|remove|cut|reduce|lower|raise|increase|add|include|keep|use|swap|replace|switch|change|make|limit|avoid|no\b|only\b|skip|exclude|leave out|get rid|find|show|tell|give|explain|compare|summari[sz]e|focus|spend|play it|go (?:for|with|safer|bolder)|try|pick|move|shift|more\b|fewer|less\b|why|how|what|who|which|is\b|are\b|do\b|does|can|could|will|would|should|smaller|bigger|double|halve|set|bring|hold|stop|put|(?:₹|rs\.?)? ?\d[\d.,]* ?(?:lakhs?|crores?|l\b|k\b))/i;
 function clauses(text) {
   const out = [];
-  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)/i)) {
+  for (const raw of text.split(/(?<=[.;!?])\s+|\s*[;,]\s+(?:and |but |aur )?|\s+(?:and|(?<!\b(?:every(?:one|body|thing)|all|anyone) )but|then|while|plus|aur|lekin)\s+|\s+(?=without \w+ing\b)|(?<=\d|\blakhs?|\bcrores?|\bless)\s+(?=without creator\b)/i)) {
     const c = raw.trim();
     if (!c) continue;
     if (out.length && !STARTS.test(c) && !isHinglish(c)) out[out.length - 1] += `, ${c}`; else out.push(c);
@@ -324,9 +324,9 @@ function understood(text, brief, order) {
   // "Nobody should get more than 1 lakh" caps what one creator is paid, not the budget.
   if (!ids.length && money(t) && /\bat most\b/.test(t) && ONE_CREATOR.test(typed)) { b.maxPay = money(t); return { brief: b, note: [`kept each creator to at most ₹${b.maxPay.toLocaleString("en-IN")}`] }; }
   // A bare figure too big to be a number of creators is rupees: per creator after pay wording, otherwise the budget.
-  const figure = !ids.length && !money(t) && +(list(t).match(/\bat most (\d+)\b(?!\s*(?:%|percent|creators|people|names|influencers|views|viewers|followers|subscribers|subs))/)?.[1] || 0);
+  const figure = !ids.length && !money(t) && +(list(t).match(/\bat most (\d+)\b(?!\s*(?:%|percent|creators|people|names|influencers|views|viewers|followers?|subscribers?|subs|fans?|likes))/)?.[1] || 0);
   const rupeeCap = figure > MOST && figure;
-  if (rupeeCap && (ONE_CREATOR.test(typed) || /\b(pay|paid|gets?|receives?|earns?|each|apiece)\b/.test(typed))) {
+  if (rupeeCap && (ONE_CREATOR.test(typed) || /\b(pay|paid|gets?|receives?|earns?|each|apiece)\b/.test(typed.replace(/\b(we|i)\b(?: \w+){0,3}? pay\b/, "")) /* "we can pay" is the whole budget */)) {
     b.maxPay = figure;
     return { brief: b, note: [`kept each creator to at most ₹${figure.toLocaleString("en-IN")}`] };
   }
@@ -350,7 +350,7 @@ function understood(text, brief, order) {
   if (!ids.length && !money(t) && /\b(adjust|change|set|alter)\b.*\bpayments?\b.*\b(per|each) creator/.test(t)) return { ask: "prices" };
   if (!ids.length && /\b(avoid|no|drop|remove|skip|exclude)\b.*\btopic\b/.test(t) && !topicsIn(t).length) return { ask: "topics" };
   if (/\b(raise|increase|boost|get|set|bump|double)\b.*\bviews\b/.test(t) && !/payment|\bpay\b|\bfee\b/.test(t) && (ids.length || /\b(each|every|per) (post|video|creator)/.test(t))) return { ask: "fixedviews", id: ids[0] };
-  if (ids.length && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend|fee)|\b(pay|spend|give)\b.*\b(less|at most)\b/.test(t)) return { ask: "pay", id: ids[0] };
+  if (ids.length && !/\b(without|drop|remove)\b/.test(t) && /\b(cut|reduce|lower|trim)\b.*\b(budget|money|payment|pay|cost|spend|fee)|\b(pay|spend|give)\b.*\b(less|at most)\b/.test(t)) return { ask: "pay", id: ids[0] };
   if (!ids.length && /(raise|increase|higher|bump|lower|reduce|cut)\b.{0,12}\b(payments?|pay|fees?)\b/.test(t) && !money(t) && !/%|percent/.test(t)) return { ask: "prices" };
   if (!ids.length && /(payment|cost|price|budget|total|spend)\b.*\b(seems?|looks?|is|feels?) (a bit |too |very |quite )?(high|much|steep)/.test(t)) return { ask: "expensive" };
   if (!ids.length) {
@@ -433,10 +433,10 @@ function understood(text, brief, order) {
     return notes.length ? { brief: b, note: notes } : { ask: "why", id: ids[0] };
   }
   const crowd = amounts(list(t));
-  if (crowd && /followers|subscribers|subs/.test(crowd[0])) {
+  if (crowd && /follower|subscriber|subs|fan/.test(crowd[0])) {
     const n = size(crowd[1], crowd[2]), flip = /leave out|drop|avoid|without|exclude|remove|no creators/.test(t), under = flip !== /under|below|less than|fewer than|at most|up to|max|smaller/.test(t);
     if (under) { b.maxFollowers = n; b.minFollowers = null; } else { b.minFollowers = n; b.maxFollowers = null; }
-    return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers|subscribers|subs)$/, "")} followers`] };
+    return { brief: b, note: [`kept to creators with ${under ? "up to" : "at least"} ${crowd[0].replace(/\s+(followers?|subscribers?|subs|fans?)$/, "")} followers`] };
   }
   const part = /\bhal(f|ve)\b/.test(t) ? 0.5 : /\bdouble\b|\btwice\b/.test(t) ? 2 : /\btriple\b/.test(t) ? 3 : /\bquarter\b/.test(t) ? 0.25 : null;
   if (part && !money(text)) return { brief: { ...b, budget: Math.round(b.budget * part) }, note: ["changed the budget"] };
@@ -453,7 +453,7 @@ function understood(text, brief, order) {
   } else if (amount && /\b(cut|reduce|lower|trim|save)\b/.test(t) && !/\bto\b/.test(t)) { b.budget = Math.max(0, b.budget - amount); notes.push("cut the budget"); }
   else if (amount && /\bat most\b/.test(t)) { b.budget = Math.min(amount, b.budget); notes.push(`kept the budget to at most ₹${b.budget.toLocaleString("en-IN")}`); }
   else if (amount) { notes.push(amount === b.budget ? "kept the budget as it is" : "changed the budget"); b.budget = amount; }
-  const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:creators?|people|names)?/)
+  const few = t.match(/(?:only|at most|max(?:imum)?|up to|no more than|just)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?!\d|\s*(?:likes|fans?|followers?|subscribers?|subs|views?)\b)\s*(?:creators?|people|names)?/)
     || t.match(/^(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:creators?|people|names) ?(?:max|only|at most|please|is enough)?/)
     || t.match(/\b(?:to|why not|how about|have|with|want|need|get|use|using|for)\s+(\d{1,2})\s+(?:creators|people|names|influencers)/) || t.match(/\b(?:creators|people|names) to (\d{1,2})\b/)
     || t.match(/^(?:make it|use|pick|give me|i want|keep)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|percent|lakh|l\b|k\b|cr\b|crore))/);
