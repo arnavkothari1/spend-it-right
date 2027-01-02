@@ -371,7 +371,9 @@ let turn = 0;
 // A typed message. The chat model reads it; the rules carry it out, and read it themselves if the model can't be used.
 async function hear(text) {
   if (!text.trim()) return;
-  const exact = readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), simple = (offer || idea) && yesNo(text) || exact.approve || ["undo", "restart", "approvelater"].includes(exact.ask);
+  const exact = readReply(text, plan.brief, plan.chosen.map(a => a.c.id)), simple = (offer || idea) && yesNo(text) || exact.approve || ["undo", "restart", "approvelater"].includes(exact.ask)
+    // A short question that our own sums answer exactly needs no chat model.
+    || ["wait", "target", "whynot", "flop", "riskiest"].includes(exact.ask) && !exact.asks && !exact.missed && text.trim().split(/\s+/).length <= 7;
   if (!HOME || simple) { turn++; return reply(text); }
   say(text, true);
   const mine = ++turn, seen = plan, known = facts(), slow = setTimeout(() => { $("#busy").textContent = "Thinking it over…"; }, 500);

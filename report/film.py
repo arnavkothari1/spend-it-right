@@ -12,6 +12,8 @@ import soundfile
 from kokoro_onnx import Kokoro
 from playwright.sync_api import sync_playwright
 
+from chat import forward
+
 HERE = Path(__file__).resolve().parent
 FPS, RATE, VOICE = 30, 24000, "bf_emma"
 STAGE = """<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;background:#e9eef0;font-family:Inter,sans-serif}
@@ -36,6 +38,7 @@ def main():
     with sync_playwright() as p:
         g = p.chromium.launch(executable_path="/usr/bin/google-chrome").new_page(
             viewport={"width": 1280, "height": 720}, device_scale_factor=1.5, reduced_motion="reduce")
+        forward(g)
         g.goto("http://localhost:8125/report/www/stage.html")
         app = g.frame_locator("iframe")
         win = g.frames[1]
@@ -73,7 +76,10 @@ def main():
                 app.locator(box).fill(text[:i])
                 hold(2 / FPS)
             hold(0.6)
+            win.evaluate("() => document.querySelectorAll('#talk p').forEach(p => p.dataset.old = 1)")
             app.locator(box).press("Enter")
+            if box == "#reply":      # a typed message goes to the chat model, which takes a few seconds
+                win.wait_for_function("() => document.querySelector('#talk p:not(.me):not([data-old])') && !busy.textContent")
             g.wait_for_timeout(300)
 
         def scroll(selector, seconds=1.6, top=30):
@@ -102,6 +108,7 @@ def main():
         say("Each forecast comes from a model we trained. The bar shows how unsure it is.")
         scroll(".pick")
         hold(5)
+        win.evaluate("document.querySelector('#sure').open=true")
         tag("#memo h2", "each agent changed", "v1")
         tag("#memo h2", "prove me wrong", "v2")
         say("It plans again without each agent, to show what that agent changed.")
@@ -110,11 +117,10 @@ def main():
         say("It says what would prove it wrong, and offers a smaller first round.")
         scroll("#v2")
         hold(7)
-        say("The manager knows a famous name, and asks why it is missing.")
-        write("#reply", "Why not this creator?")
-        say("It explains the choice, and what changing it would cost.")
+        say("The manager has a doubt, and says it in their own words.")
+        write("#reply", "My boss thinks this is a waste of money. What do I tell them?")
+        say("A chat model answers from the plan's figures. Our code still makes the plan.")
         hold(9)
-        write("#reply", "no")
         say("Then finance cuts the budget, and the second pick feels wrong.")
         write("#reply", "Cut the budget to 6 lakh and drop the second one")
         scroll(".changed", 0.8, 10)
@@ -134,7 +140,7 @@ def main():
         say("Approved, and nothing has been sent or paid.")
         hold(3)
         card("Tested once on 4,279 creators it had never met", ["Error 8% lower than each creator's own recent average.", "81% of results landed inside the 80% range.",
-             "A smaller, newer dataset did not confirm the gain, and our report says so.", "Creators are anonymous. Prices are simulated. Data: YouNiverse, 2019. Computer voice."], 12,
+             "A smaller, newer dataset did not confirm the gain, and our report says so.", "Creators are shown by number. Prices are simulated. Data: YouNiverse, 2019. Computer voice."], 12,
              "We froze the model, then tested it once, on more than four thousand creators it had never met. Its error was eight percent lower than assuming "
              "each creator repeats their average. A smaller, newer dataset did not confirm that gain, and our report says so.")
         out.stdin.close()

@@ -1,6 +1,13 @@
 # System design
 
 ## From sentence to plan
+A typed message first goes to a **chat model** (gpt-oss-120b on Cloudflare, `server/worker.js`) with the
+plan's figures. It returns the changes or sums wanted, as fixed commands, and a short answer. The page
+(`app/colleague.js`) reads the commands with the rules below, does every sum itself, and throws away figures
+that are in neither the message nor the plan, claims to have acted and offers the planner cannot keep. The
+checks can't tell whether a real figure is used in the right sentence. Buttons and short questions our sums
+answer exactly skip the model. If it fails, the rules answer.
+
 1. **Goal reader** (`app/reader.js`) turns the manager's words into a brief: budget, topics,
    language, caution. It uses rules, so it never invents a figure. It asks when the budget is missing, too small or given in dollars.
    A message is cut where a new request begins, so each part is carried out. Whatever was not acted on is
@@ -25,7 +32,8 @@
    Stored values are checked before use, and an approval lapses if the creators or prices no longer match.
 
 Steps 2 to 4 run ahead of time and write `app/creators.json`. The rest runs in the browser, so a
-change is answered at once, and the prototype needs no server or key.
+change made by button is answered at once. The only server is the Worker that calls the chat model, and the
+planner works without it.
 
 ## The forecast
 - **What it predicts:** how far the next post lands from the creator's "usual", which is the average

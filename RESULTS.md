@@ -120,3 +120,9 @@ each set once, by our own reading, then fixed what went wrong. So each set tests
 
 With each set, the model also wrote goals. Of 28 for new Indian startups in set 4, the planner matched 18
 to a fitting topic, misplaced 1 and asked one question about the other 9.
+
+## Chat model replies
+Sixty new messages, written by another language model, sent to the live chat model (gpt-oss-120b) on
+2 January 2027 and judged by us: 47 answered properly, 9 offered things the planner cannot do, 4 wrong.
+After tightening the instructions and checks, 10 of those 13 were fixed on a re-run. The fixes are not
+tested on new messages. The reader scores above are for the rules and the in-browser model alone.
