@@ -34,3 +34,13 @@ test("no address, or a dead one, means no model", async () => {
   assert.equal(await ask({}, 500, "http://127.0.0.1:9"), null);
 });
 test("figures keep their unit", () => assert.deepEqual(figures("₹6,00,000, 8 lakhs and creator 0110"), ["600000", "8 lakh", "0110"]));
+test("a mistyped creator number is not swapped for a look-alike", () => {
+  assert.equal(checked({ commands: ["replace creator 0110 with creator 0280"] }, "2110 is too costly", facts + " Creator 0280."), null);
+  assert.ok(checked({ commands: ["drop creator 0110"] }, "0110 is too costly", facts));
+  assert.ok(checked({ commands: ["drop creator 0110"] }, "drop the costliest", facts));
+});
+test("half may be written as 50%", () => assert.ok(checked({ asking: true, commands: ["cut the budget by 50%"] }, "what about spending half?", facts)));
+test("offers to do what the page cannot are thrown away", () => {
+  for (const say of ["Sure, we can add a hashtag.", "We can include tracking metrics.", "I'll review the payments.", "Only 50k views were observed."]) assert.equal(checked({ commands: [], say }, "hm 50k", facts), null, say);
+  assert.ok(checked({ commands: [], say: "This planner cannot do that. Ask each creator directly." }, "add a hashtag", facts));
+});
