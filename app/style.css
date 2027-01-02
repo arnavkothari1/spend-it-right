@@ -39,7 +39,7 @@ textarea{width:100%;background:var(--bg);border:1px solid var(--edge);border-rad
 #ask{font-size:clamp(1.5rem,3.5vw,2rem);line-height:1.2}
 #hints{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}#hints:empty{display:none}
 #error:empty{display:none}#error{color:var(--bad)}
-.hint{color:var(--soft);font-size:.92rem}.hint .link{margin:0 .35rem}
+.hint{color:var(--soft);font-size:.92rem}#sends{margin:-.2rem 0 0}.hint .link{margin:0 .35rem}
 
 #memo{padding:48px 0 24px}
 #memo>h1,.sub,.top-act{text-align:center}

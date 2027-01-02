@@ -1,0 +1,16 @@
+# Deploy from this folder: npx wrangler@latest deploy (Wrangler 4.36.0 or later)
+name = "spend-it-right"
+main = "worker.js"
+compatibility_date = "2027-01-01"
+
+[ai]
+binding = "AI"
+
+# 10 messages a minute from one address. namespace_id is any number not used by another limit on the account.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60

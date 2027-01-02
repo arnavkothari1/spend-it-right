@@ -21,6 +21,13 @@ Results are in [RESULTS.md](RESULTS.md); how it works is in [SYSTEM_DESIGN.md](S
 allowance, then errors and no charge). Put its address in `HOME`. It only answers pages on the addresses
 listed in it.
 
+To limit how fast one address can use up the allowance, the worker has to be deployed again with Wrangler
+(4.36.0 or later), because the dashboard does not show rate limit bindings. From `server/`, run
+`npx wrangler@latest login` once, then `npx wrangler@latest deploy`. `server/wrangler.toml` holds both
+bindings (`AI`, and `LIMIT` at 10 messages a minute) and replaces the settings made in the dashboard, so check
+that its `name` matches the worker's. Without `LIMIT` the worker answers everyone, as before. The limit is
+counted per Cloudflare location and is approximate: it slows a flood but does not cap a day's use.
+
 ## Run the app
 Double-click `preview.html`, a one-file copy made by `python pipeline/bundle.py`. It leaves out the
 second reader, which is too large for one file, so it understands fewer replies.

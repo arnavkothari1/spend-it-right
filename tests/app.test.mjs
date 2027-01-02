@@ -106,9 +106,38 @@ test("an answer that arrives after a newer action is dropped", async () => {
     find("#talk").replaceChildren();
     release({ commands: ["play it safer"], say: "Done that." });
     await new Promise(r => setTimeout(r, 50));
-    assert.equal(find("#talk").kids.length, 0);
+    assert.equal(find("#talk").kids.length, 1);
+    assert.match(find("#talk").textContent, /I didn't act on “purple elephants dancing”.*Send it again/);
     assert.equal(find("#busy").textContent, "");
   });
+});
+test("a button press that overtakes a typed message says the message was dropped", async () => {
+  let release;
+  await say("cut the budget by 10%"); // so there is something to undo
+  await model(() => new Promise(r => release = r), async () => {
+    await say("purple elephants dancing");
+    press("Undo last change");
+    find("#talk").replaceChildren();
+    release(null);
+    await new Promise(r => setTimeout(r, 50));
+    assert.match(find("#talk").textContent, /I didn't act on “purple elephants dancing”/);
+  });
+});
+test("a dropped message is not mentioned when nothing was lost", async () => {
+  for (const next of ["start over", "purple elephants dancing"]) {
+    const release = [];
+    await model(() => new Promise(r => release.push(r)), async () => {
+      await say("purple elephants dancing");
+      find("#reply").value = next; find("#reply-form").handlers.submit({ preventDefault() {} });
+      await new Promise(r => setTimeout(r, 50));
+      find("#talk").replaceChildren();
+      release[0](null);
+      await new Promise(r => setTimeout(r, 50));
+      assert.doesNotMatch(find("#talk").textContent, /didn't act/, next);
+      release[1]?.(null);
+      await new Promise(r => setTimeout(r, 50));
+    });
+  }
 });
 // Last, because it leaves the plan empty.
 test("an empty plan names its limits and answers instead of failing", async () => {

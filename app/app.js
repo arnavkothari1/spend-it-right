@@ -390,7 +390,7 @@ function approve() {
 
 function reply(text, quiet) {
   if (!text.trim()) return;
-  if (!quiet) { newer(); say(text, true); }
+  if (!quiet) { newer(); latest = text; say(text, true); }
   if (guessed) chips(); // "Is it one of these?" belongs to the message before
   // Only a whole yes or no answers a pending offer or idea. Anything else drops it and is read normally.
   const said = yesNo(text), waiting = offer || idea;
@@ -428,9 +428,9 @@ function facts() {
 }
 
 const talked = [];
-let turn = 0;
+let turn = 0, latest = "";
 // Whatever the manager does next makes an answer still on its way out of date.
-const newer = () => { turn++; $("#busy").textContent = ""; };
+const newer = () => { turn++; latest = ""; $("#busy").textContent = ""; };
 // A typed message. The chat model reads it; the rules carry it out, and read it themselves if the model can't be used.
 async function hear(text) {
   if (!text.trim()) return;
@@ -439,12 +439,17 @@ async function hear(text) {
     || ["wait", "target", "whynot", "flop", "riskiest"].includes(exact.ask) && !exact.asks && !exact.missed && text.trim().split(/\s+/).length <= 7;
   if (!HOME || simple) return reply(text);
   say(text, true);
+  latest = text;
   const mine = ++turn, seen = plan, known = facts(), slow = setTimeout(() => { if (mine === turn) $("#busy").textContent = "Thinking it over…"; }, 500);
   const got = checked(await askModel({ kind: "reply", text, facts: known, talk: talked }), text, known, talked.filter(x => x.me));
   clearTimeout(slow);
   if (mine === turn) $("#busy").textContent = "";
   // A newer message or a changed plan makes this answer out of date.
-  if (mine !== turn || seen !== plan) return;
+  if (mine !== turn || seen !== plan) {
+    // Nothing is lost if they sent the same words again, or asked to start over.
+    if (!(mine !== turn && latest === text) && readReply(latest, plan.brief).ask !== "restart") say(`I didn't act on “${text}”, because something else happened while I was reading it. Send it again if you still want it.`);
+    return;
+  }
   talked.push({ me: true, text });
   const order = plan.chosen.map(a => a.c.id), read = got?.commands.map(c => readReply(c, plan.brief, order)) || [];
   if (!got || read.some(r => r.unclear || r.missed || r.approve)) return reply(text, true);
@@ -726,6 +731,7 @@ loaded.then(() => {
   draw(s.approved && !approved ? "Your saved plan has changed since you approved it, so please approve it again." : "This is your saved plan, as you left it.");
   focusHeadline();
 }, () => {});
+$("#sends").hidden = !HOME; // said before anything can be sent
 $("#goal-form").addEventListener("submit", e => { e.preventDefault();
   if ($("#goal").value.trim()) return begin($("#goal").value);
   fail(pending ? "Type your answer first." : "Type what you are launching and your budget, for example: a sunscreen for college students, ₹10 lakh.");
