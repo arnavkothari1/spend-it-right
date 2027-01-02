@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter(k => k !== null && k !== undefined));
   return n;
 };
-let data, plan, pending = null, offer = null, idea = null, history = [], approved = false, begun = false;
+let data, plan, pending = null, offer = null, idea = null, history = [], approved = false, begun = false, guessed = false;
 const fail = text => { $("#error").textContent = text; };
 const loaded = fetch("creators.json").then(r => r.json()).then(d => {
   data = d;
@@ -40,8 +40,20 @@ function showHeadline() {
   (fits ? memo : h).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-function assumptions(b) {
-  const main = Object.entries(b.topics).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]);
+const titled = l => l[0].toUpperCase() + l.slice(1);
+// Every limit that is shaping the search, so a page with no plan says what to loosen.
+const limits = b => [`a budget of ${rupees(b.budget)}`, `the topics ${names(Object.keys(b.topics))}`,
+  b.maxFollowers && `up to ${count(b.maxFollowers)} followers`, b.minFollowers && `at least ${count(b.minFollowers)} followers`,
+  b.maxPay && `at most ${rupees(b.maxPay)} for one creator`,
+  b.languages.length && `${b.languages.filter(l => l !== "indian-latin").map(titled).join(" and ")} creators only`,
+  b.avoid.length && `nothing about ${names(b.avoid)}`, b.without.length && `Creator ${b.without.join(", ")} left out`,
+  b.maxPerView < 1000 && `no more than ₹${b.maxPerView} for each expected view`].filter(Boolean).join("; ");
+const noPlan = () => `There is no plan to judge: no creator fits all of these limits: ${limits(plan.brief)}. Loosen one first.`;
+
+function assumptions(p) {
+  const b = p.brief, top = Object.entries(b.topics).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]);
+  // Any topic that gets money is named too.
+  const main = [...new Set([...top, ...p.chosen.map(a => a.topic)])].filter(k => k !== "any");
   const s = [`I looked for creators who post about ${names(main)}`];
   if (b.avoid.length) s.push(`avoided ${names(b.avoid)}`);
   if (b.languages.length) s.push(`kept to ${b.languages.filter(l => l !== "indian-latin").map(l => l[0].toUpperCase() + l.slice(1)).join(" and ")}`);
@@ -165,7 +177,7 @@ function draw(note) {
   kids.push(el("p", { className: "said", textContent: `“${p.brief.goal}” Budget now: ${rupees(p.brief.budget)}.` }));
   if (!p.chosen.length) {
     kids.push(el("h1", { tabIndex: -1, textContent: "I can't recommend spending on this yet." }),
-      el("p", { textContent: "No creator in my data fits these limits. Loosen one: try any language, a different topic, or a larger budget." }));
+      el("p", { textContent: `No creator in my data fits all of these limits: ${limits(p.brief)}. Loosen one and I will plan again.` }));
   } else {
     const changed = agents(p);
     kids.push(el("h1", { tabIndex: -1, textContent: `Count on at least ${count(p.total.lo)} views (a 9 in 10 chance). The middle estimate is ${count(p.total.mid)}.` }),
@@ -174,7 +186,7 @@ function draw(note) {
       el("p", { textContent: `My three agents: ${changed.map(([name, , short]) => `${name} ${short}`).join("; ")}.` }),
       el("div", { className: "top-act" }, ...(approved ? [el("strong", { textContent: "Approved." }), el("a", { href: "#done", textContent: "See the next steps" })]
         : [el("button", { type: "button", textContent: "Approve this plan", onclick: approve })])),
-      el("p", { className: "small", textContent: assumptions(p.brief) + " Correct me below if that's wrong." }));
+      el("p", { className: "small", textContent: assumptions(p) + " Correct me below if that's wrong." }));
     // The strip is a picture only: narrow segments are too small to press, so the links are in the list below it.
     const strip = el("div", { className: "strip", ariaHidden: "true" });
     p.chosen.forEach(a => {
@@ -215,7 +227,7 @@ function draw(note) {
       // Someone unsure of the whole sum gets a smaller first step instead of only yes or no.
       const first = firstRound(data, p);
       if (first) kids.push(el("p", { className: "first" }, `Not ready to commit it all? A first round of ${rupees(first.spent)} with ${plural(first.chosen.length, "creator")} has a middle estimate of ${count(first.total.mid)} views. `,
-        el("button", { type: "button", className: "link", textContent: "Show me that plan", onclick: () => change(first.brief, ["cut the plan to a first round"]) })));
+        el("button", { type: "button", className: "link", textContent: "Switch to that plan", onclick: () => change(first.brief, ["cut the plan to a first round"]) })));
       kids.push(el("div", { className: "act" }, el("button", { type: "button", textContent: "Approve this plan", onclick: approve }),
       history.length ? el("button", { type: "button", className: "quiet", textContent: "Undo last change", onclick: undo }) : null,
       startOver()));
@@ -232,8 +244,11 @@ function draw(note) {
 function chips() {
   const button = ([t, go]) => el("button", { type: "button", textContent: t, onclick: go || (() => reply(t)) });
   const keepIt = () => { idea = offer = null; say("Kept as it was."); chips(); };
-  if (idea) return showChips([["Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", keepIt]].map(button));
+  if (idea) return showChips([[idea.yes || "Yes, change it", () => { const i = idea; idea = null; change(i.brief, i.note); }], ["No, keep the plan", keepIt]].map(button));
   if (offer) return showChips([["Yes, add them", () => accept()], ["No, keep the plan", keepIt]].map(button));
+  const b = plan.brief;
+  if (!plan.chosen.length) return showChips([...[(b.maxFollowers || b.minFollowers) && ["Creators of any size"], b.maxPay && ["Lift the cap"],
+    b.languages.length && ["Any language"], ["What if I had 50% more?"], history.length && ["Undo last change", undo]].filter(Boolean).map(button)]);
   const f = plan.famous, big = plan.chosen[0], odd = plan.chosen.some(a => a.doubtful);
   // The few that fit this plan come first; the rest sit behind one button.
   const all = [approved && ["Summarise this for my boss"], approved && ["How do we track the results?"], !approved && ["Should I wait?"],
@@ -251,6 +266,7 @@ function chips() {
 }
 function showChips(buttons) {
   const had = focusIn("#chips");
+  guessed = false;
   $("#chips").replaceChildren(...buttons);
   // Not the first new button: a second Enter would run something the user did not choose.
   if (had) $("#chips").focus();
@@ -297,12 +313,17 @@ function change(asked, said) {
   const old = plan, { brief, notes, failed } = honest(data, old, asked, said);
   idea = offer = null; // an unanswered suggestion or offer was priced against the plan being replaced
   if (!notes.length) { say(`${failed.join(" ")} I changed nothing.`); return chips(); }
+  if (JSON.stringify(brief) === JSON.stringify(old.brief)) { say([...failed, "Nothing changed: the plan already does that."].join(" ")); return chips(); }
   const fromMemo = focusIn("#memo");
-  history.push(plan); approved = false;
+  history.push(plan);
   plan = makePlan(data, brief);
-  draw(compare(old, plan, notes));
+  // An approval stands only while the creators and prices do.
+  const lapsed = approved && signature(plan) !== signature(old);
+  const withdrawn = lapsed ? " Your approval was withdrawn, so approve the plan again if you are happy with it." : "";
+  if (lapsed) approved = false;
+  draw(compare(old, plan, notes) + withdrawn);
   if (fromMemo) focusHeadline();
-  say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.`);
+  say(`Done: I ${and(notes)}. ${now()} The top of the plan shows what changed.${withdrawn}`);
   if (failed.length) say(failed.join(" "));
   cautions(plan).forEach(t => say(t));
   // On short screens the reply bar is not pinned, so scrolling away would lose the focused reply control.
@@ -336,6 +357,7 @@ function approve() {
 function reply(text, quiet) {
   if (!text.trim()) return;
   if (!quiet) say(text, true);
+  if (guessed) chips(); // "Is it one of these?" belongs to the message before
   // Only a whole yes or no answers a pending offer or idea. Anything else drops it and is read normally.
   const said = yesNo(text), waiting = offer || idea;
   if (offer) {
@@ -351,8 +373,14 @@ function reply(text, quiet) {
   const r = readReply(text, plan.brief, plan.chosen.map(a => a.c.id));
   // A loose answer to a suggestion must not approve the plan it was meant to change.
   if (waiting && r.approve && !/approv/i.test(text)) return say("I did not understand that as an answer, so the plan is unchanged and not approved.");
+  const before = plan;
   act(r, text);
+  if (waiting && plan === before && !offer && !idea) say("I've set my earlier suggestion aside, and it changed nothing. Ask again if you want it.");
 }
+
+// Questions that can be answered when no creator fits. The rest would judge a plan that isn't there.
+const NO_PLAN_NEEDED = new Set([undefined, "whatif", "declined", "approvelater", "dollars", "howmuch", "toosmall", "platform", "unknown", "cannot",
+  "engagement", "names", "prices", "sales", "content", "deal", "when", "newproduct", "range", "assumptions", "expensive", "restart", "undo"]);
 
 function act(r, text) {
   // Several things in one message: make the changes, answer each question, then admit what was left out.
@@ -371,6 +399,12 @@ function act(r, text) {
     if (small) return say(small);
     if (!Object.keys(r.brief.topics).length) return say("That would leave no topics to look at. Which one matters most?");
     return change(r.brief, r.note);
+  }
+  if (!plan.chosen.length && !NO_PLAN_NEEDED.has(r.ask)) return say(noPlan());
+  if (r.ask === "cannot") return say(`My data can't pick out ${r.names.join(" or ")}, so I changed nothing. I can choose by topic, language or size.`);
+  if (r.ask === "pay") {
+    const a = plan.chosen.find(x => x.c.id === r.id), cap = Math.max(5000, Math.ceil((a || plan.chosen[0]).cost * 0.8 / 5000) * 5000);
+    return say(`I can't set what a creator is paid, because the price is theirs. ${a ? `Creator ${r.id} costs ${rupees(a.cost)} here, a simulated price. Say "drop creator ${r.id}" to leave them out` : `Creator ${r.id} is not in this plan`}${a ? ", or" : ". You can"} say "nobody gets more than ${rupees(cap)}" to cap every creator.`);
   }
   if (r.ask === "whynot" || r.ask === "famous") {
     const id = r.id || plan.famous?.c.id;
@@ -396,6 +430,11 @@ function act(r, text) {
     if (small || failed.length) return say(small || failed.join(" "));
     const p = makePlan(data, r.brief);
     if (!p.chosen.length) return say("Then no creator in my data would fit.");
+    if (!plan.chosen.length) {
+      idea = r; offer = null;
+      say(`I would back ${plural(p.chosen.length, "creator")} with ${rupees(p.spent)}. You could ${sure(p.total)}. Shall I change the plan?`);
+      return chips();
+    }
     const kept = p.chosen.filter(a => plan.chosen.some(b => b.c.id === a.c.id)).length, more = p.spent - plan.spent;
     if (!more && kept === plan.chosen.length && kept === p.chosen.length) return say(`That is what the plan already does: ${plural(kept, "creator")} for ${rupees(p.spent)}. You can ${sure(p.total)}.`);
     idea = r; offer = null;
@@ -465,11 +504,11 @@ function act(r, text) {
     const list = r.topic ? [r.topic] : [...new Set(plan.chosen.map(a => a.topic))];
     return say(`${list.map(k => `${NAMES[k][0].toUpperCase() + NAMES[k].slice(1)}: ${word(k)}`).join(". ")}. Trends fade: only about ${keep}% of a rise or fall lasted four weeks in my tests. So a cooling topic gets one post per creator, not two, and a trend alone never decides the plan.`);
   }
-  if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); return $("#startover")?.click(); }
+  if (r.ask === "restart") { say("Confirm on the plan that you want to start over."); $("#startover")?.click(); return $("#memo .confirm")?.scrollIntoView({ block: "start" }); }
   if (r.ask === "wait") {
     const first = firstRound(data, plan);
-    say(verdict(plan, first).join(" ") + (first ? " Shall I show that plan?" : ""));
-    if (first) { offer = null; idea = { brief: first.brief, note: ["cut the plan to a first round"] }; chips(); }
+    say(verdict(plan, first).join(" ") + (first ? " Shall I switch to that plan?" : ""));
+    if (first) { offer = null; idea = { brief: first.brief, note: ["cut the plan to a first round"], yes: "Yes, switch to it" }; chips(); }
     return;
   }
   if (r.ask === "fake") {
@@ -508,7 +547,7 @@ function act(r, text) {
   if (r.ask === "unspent") return say(plan.left >= 5000 ? `${rupees(plan.left)} is unspent, because the next best options cost more than ₹${plan.brief.maxPerView} a view or break a limit. Say "spend it all" to override me.` : "Nothing meaningful is left: the plan uses the budget.");
   if (r.ask === "names") return say("Names are removed and creators are numbered, but someone with the source data could match the figures back to channels. Nobody has been contacted. The project team holds the list that links each number to a channel.");
   if (r.ask === "prices") return say("The prices are simulated from each creator's followers and usual views. Nobody has quoted them. Get real quotes, then tell me to drop anyone who costs too much.");
-  if (r.ask === "assumptions") return say(assumptions(plan.brief) + ` I kept any one creator to ${Math.round(plan.brief.maxShare * 100)}% of the budget and the plan to ${plan.brief.maxCreators} creators, except where you asked for someone by name.`);
+  if (r.ask === "assumptions") return say(assumptions(plan) + ` I kept any one creator to ${Math.round(plan.brief.maxShare * 100)}% of the budget and the plan to ${plan.brief.maxCreators} creators, except where you asked for someone by name.`);
   if (r.ask === "followed") {
     const m = mostFollowed(data, plan);
     if (!m.picks.length) return say("None of the most-followed creators fits this budget.");
@@ -518,15 +557,21 @@ function act(r, text) {
   return guess(text);
 }
 
-const HELP = 'I didn\'t follow that. Try "cut the budget to 6 lakh", "no comedy", "drop the second one", "can we get 1 crore views?" or "who is the riskiest?"';
+function help() {
+  if (!plan.chosen.length) return `I didn't follow that. ${noPlan()}`;
+  const topics = [...new Set(plan.chosen.map(a => a.topic))].filter(k => k !== "any");
+  const examples = [`"cut the budget to ${rupees(Math.round(plan.brief.budget * 0.6 / 5000) * 5000)}"`, topics.length > 1 && `"no ${NAMES[topics.at(-1)].split(" ")[0]}"`,
+    `"drop creator ${plan.chosen.at(-1).c.id}"`, `"can we get ${count(plan.total.mid * 1.5)} views?"`].filter(Boolean);
+  return `I didn't follow that. Try ${examples.join(", ")} or "who is the riskiest?"`;
+}
 // The rules found nothing, so ask the trained reader. It answers a clear question, and offers choices for the rest.
 async function guess(text) {
   const slow = setTimeout(() => say("One moment, I'm reading that more closely."), 700);
   const m = await meaning("replies", text);
   clearTimeout(slow);
-  if (!m) return say("My extra sentence reader isn't available, so I can only follow simpler wording. " + HELP);
+  if (!m) return say("My extra sentence reader isn't available, so I can only follow simpler wording. " + help());
   const [first] = m.list, [kind, act] = m.acts[first.name];
-  if (first.name === "other") return say(HELP);
+  if (first.name === "other") return say(help());
   if (first.name === "approve" && first.p >= 0.35) {
     const odd = plan.chosen.filter(a => a.c.check.length).map(a => `Creator ${a.c.id}`);
     return say(`Say "approve" when you are happy with the plan. Then get real quotes${odd.length ? ` and check ${and(odd)}` : ""}. I don't contact or pay anyone.`);
@@ -535,7 +580,8 @@ async function guess(text) {
   const some = m.list.filter(x => x.name !== "other").slice(0, 3).map(x => m.acts[x.name][1]);
   say("I'm not sure what you meant. Is it one of these?");
   showChips([...some.map(t => el("button", { type: "button", textContent: t, onclick: () => { chips(); reply(t); } })),
-    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(HELP); } })]);
+    el("button", { type: "button", textContent: "None of these", onclick: () => { chips(); say(help()); } })]);
+  guessed = true;
 }
 
 function invalid(on) {
